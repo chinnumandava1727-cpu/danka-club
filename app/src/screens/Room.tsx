@@ -233,7 +233,6 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
           setTimeout(() => { setDealing(false); setDealRound(null); }, t);
           break;
         }
-        case 'turn': if (e.seat === you) { play('chime'); buzz(HAP.turn); } break;
         case 'see':
           if (e.seat !== you) { bubble(e.seat, e.auto ? 'Shown!' : 'Seen'); play('creak'); }
           else if (e.auto) { play('creak'); buzz(HAP.peek); toast('Your 3 extra Blinds are used up, so your cards are shown'); }
@@ -315,6 +314,20 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
   // a loan request waiting for my answer
   const incoming = view?.incoming.length ?? 0;
   useEffect(() => { if (incoming > 0) setSheet((s) => (s === null || s === 'result' ? 'lend' : s)); }, [incoming]);
+
+  /* ---------- your turn: vibrate and chime once the cards are down, then remind every 10 s (3 times) ---------- */
+  const myTurn = !!view && view.phase === 'betting' && view.turn === view.you && view.turn >= 0;
+  const turnKey = myTurn ? `${view!.game}:${view!.history.length}:${view!.pot}` : '';
+  useEffect(() => {
+    if (!turnKey || dealing) return;
+    play('chime'); buzz(HAP.turn);
+    let n = 0;
+    const id = setInterval(() => {
+      if (++n > 3) return clearInterval(id);
+      play('chime'); buzz(HAP.nudge);
+    }, 10_000);
+    return () => clearInterval(id);
+  }, [turnKey, dealing]);
 
   /* ---------- turn timer ring (only when the admin has switched the timer on) ---------- */
   useEffect(() => {

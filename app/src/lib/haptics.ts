@@ -4,7 +4,9 @@ import { settings } from './settings';
 export const HAP = {
   tick: 8,
   click: 18,
-  turn: [24, 60, 24],
+  // your turn: two long, strong pulses you feel in a pocket or a hand; then a reminder while you wait
+  turn: [260, 120, 260],
+  nudge: [160, 100, 160, 100, 160],
   thud: 42,
   land: 10,
   win: [20, 40, 20, 40, 70, 40, 90],

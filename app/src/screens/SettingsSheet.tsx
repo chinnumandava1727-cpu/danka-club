@@ -40,7 +40,7 @@ export function SettingsSheet({ open, onClose, toast }: { open: boolean; onClose
               onChange={(e) => set({ vol: +e.target.value })} onPointerUp={() => play('clink', 2)} /></div>
         </div>}
         {tab === 'haptics' && <div className="set-group on">
-          <Switch k="haptics" label="Vibration" sub="Only for your actions and things aimed at you" after={(v) => v && buzz(HAP.turn)} />
+          <Switch k="haptics" label="Vibration" sub="Your turn buzzes strongly, then again every 10 s until you move" after={(v) => v && buzz(HAP.turn)} />
           <div className="set-row col"><div className="lbl"><b>Intensity</b><small>Tap to feel each level</small></div>
             <Seg value={s.intensity} options={[[0.6, 'Light'], [1, 'Medium'], [1.5, 'Strong']]} on={(v) => { set({ intensity: v }); buzz(HAP.turn); }} /></div>
           <div className="set-row col"><div className="lbl"><b>Try a pattern</b></div>
@@ -54,7 +54,6 @@ export function SettingsSheet({ open, onClose, toast }: { open: boolean; onClose
         </div>}
         {tab === 'game' && <div className="set-group on">
           <Switch k="four" label="Four-colour deck" sub="Blue diamonds, green clubs: easier on small screens" />
-          <Switch k="warn" label="Peek warning" sub="Remind me that squeezing past halfway makes me Seen" />
           <p className="note">Turn time and all betting rules come from the room's house rules, not from this phone.</p>
         </div>}
         {tab === 'display' && <div className="set-group on">
