@@ -104,6 +104,7 @@ class Bot {
       if (Math.random() < 0.4) { let t = bar.startAt; const k = Math.floor(Math.random() * 4); for (let i = 0; i < k; i++) t += bar.durs[i]; at = t + bar.durs[k] / 2; }
       return setTimeout(() => this.send({ t: 'cut', at }), Math.max(20, at - Date.now() + 5));
     }
+    if (o.chooseOneCard) { stats.choices = (stats.choices ?? 0) + 1; return setTimeout(() => this.send({ t: 'choose', low: Math.random() < 0.5 }), 20); }
     if (o.deal) return setTimeout(() => this.send({ t: 'deal' }), 20);
     if (v.phase !== 'betting' || v.turn !== v.you || this.actedSeq >= msg.seq) return;
     this.actedSeq = msg.seq;

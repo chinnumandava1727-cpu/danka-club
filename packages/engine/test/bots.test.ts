@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  chooseOneCard,
   DANKA_RULES, act, answerPlayerLoan, commitmentInput, createRoom, deckString, freshDeck, handStrength, join, needsDeck, newBot, nextBotTask,
   parseCard, prepareDeck, runBot, sha256Hex, shuffle, startGame, viewFor, GameError, type State,
 } from '../src';
@@ -40,7 +41,8 @@ async function tournament(bots: number, games: number, rules = DANKA_RULES) {
     }
     // the person's move
     const v = viewFor(st, 'me');
-    if (v.options.cut) cut0(st, now);
+    if (v.options.chooseOneCard) chooseOneCard(st, 'me', Math.random() < 0.5, now);
+    else if (v.options.cut) cut0(st, now);
     else if (v.options.deal) deal0(st, now);
     else if (st.turn === 0) {
       const o = v.options;

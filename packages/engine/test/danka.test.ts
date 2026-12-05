@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   DANKA_RULES, GameError, act, activeSeats, callOff, cardCode, commitmentInput, createRoom, cut, deal, dealOrder, deckString,
   freshDeck, join, leave, nextGame, onDeadline, parseCard, prepareDeck, setTimer, sha256Hex, shuffle, startGame, takeLoan,
-  viewFor, barPosition, cutterSeat, removePlayer, requestPlayerLoan, answerPlayerLoan, cancelPlayerLoan, type Card, type State,
+  viewFor, barPosition, cutterSeat, removePlayer, chooseOneCard, cancelLeave, setRoundMinutes, setConnected, nextBotTask, runBot, requestPlayerLoan, answerPlayerLoan, cancelPlayerLoan, type Card, type State,
 } from '../src';
 
 const NAMES = ['Rc', 'Srinu', 'Ravi', 'Kiran', 'Babji', 'Prasad', 'Naidu', 'Suresh', 'Venky', 'Murali'];
@@ -64,10 +64,15 @@ async function toBetting(st: State, want: Record<number, string[]> = {}) {
   if (st.phase === 'lobby' || st.phase === 'placecut') startGame(st, uid(0), now);
   await shuffleIn(st, rig(st, want));
   if (st.phase === 'cutting') cutMiss(st);
-  deal(st, st.dealerUid, now);
+  dealIt(st);
 }
 
 const a = (st: State, seat: number, type: 'see' | 'blind' | 'seen' | 'pack' | 'show' | 'sideshow') => act(st, uid(seat), { type }, now);
+/** The dealer deals; in the 1-card Well Cut game the player on the dealer's left first chooses Highest wins. */
+const dealIt = (st: State) => {
+  if (st.oneCard && st.oneCard.low === null) chooseOneCard(st, st.oneCard.chooser, false, now);
+  return deal(st, st.dealerUid, now);
+};
 /** Everyone packs in turn until one player is left. */
 const finish = (st: State) => { while (st.phase === 'betting') a(st, st.turn, 'pack'); };
 /** `seat` plays Blind, everyone else packs, so `seat` wins. */
@@ -77,7 +82,7 @@ async function wellCutThenNext(st: State) {
   startGame(st, uid(0), now);
   await shuffleIn(st);
   cutWell(st);
-  deal(st, st.dealerUid, now);
+  dealIt(st);
   finish(st);
   next(st);
 }
@@ -133,11 +138,10 @@ describe('rooms (tests 1, 3, 27, 31, 33)', () => {
     expect(st.players).toHaveLength(3);
   });
 
-  it('27. nobody joins or leaves during the 20 minutes; both are allowed at Placecut', async () => {
+  it('27. nobody joins during the 20 minutes; joining and leaving at once are allowed at Placecut', async () => {
     const st = room(3);
     startGame(st, uid(0), now);
     expectCode(() => join(st, 'late', 'Late', now), 'round_in_progress');
-    expectCode(() => leave(st, uid(1), now), 'round_in_progress');
     await shuffleIn(st);
     cutMiss(st); deal(st, uid(0), now);
     finish(st);
@@ -226,7 +230,7 @@ describe('dealing and the Well Cut (tests 6–9)', () => {
     cutWell(st);
     // Rule update 4: the game in which the Well Cut is stopped carries on as a normal 3-card game
     expect(st.players.every((p) => p.cards.length === 3)).toBe(true);
-    deal(st, st.dealerUid, now);
+    dealIt(st);
     expect(st.wellCut.active).toBe(false);
     a(st, st.turn, 'blind');
     expect(st.phase).toBe('betting');
@@ -243,7 +247,7 @@ describe('dealing and the Well Cut (tests 6–9)', () => {
       sizes.push(st.cardsEach);
       expect(st.players.every((p) => p.cards.length === st.cardsEach)).toBe(true);
       dealers.push(st.dealerUid);
-      deal(st, st.dealerUid, now);
+      dealIt(st);
       // the player to act packs, then the next packs: the third wins
       a(st, st.turn, 'pack'); a(st, st.turn, 'pack');
       expect(st.dealerUid).toBe(st.players[st.result!.winner].uid);
@@ -265,7 +269,7 @@ describe('dealing and the Well Cut (tests 6–9)', () => {
     nextGame(st, now);
     expect(st.phase).toBe('shuffling'); // the queued Well Cut sequence still happens
     expect(st.cardsEach).toBe(4);
-    await shuffleIn(st); deal(st, st.dealerUid, now); finish(st);
+    await shuffleIn(st); dealIt(st); finish(st);
     nextGame(st, now);
     expect(st.phase).toBe('shuffling'); // and Well Cut game 2
     expect(st.cardsEach).toBe(3);
@@ -301,7 +305,7 @@ describe('dealing and the Well Cut (tests 6–9)', () => {
       expect(order[0]).toBe((d + 3) % 4);
       expect(order.at(-1)).toBe(d);
       order.forEach((seat, k) => expect(st.players[seat].cards[0]).toEqual(deck[k]));
-      deal(st, st.dealerUid, now);
+      dealIt(st);
       winFor(st, (d + 1 + g) % 4);
     }
   });
@@ -319,12 +323,150 @@ describe('dealing and the Well Cut (tests 6–9)', () => {
   });
 });
 
+describe('leaving the room at any time (rule amendment)', () => {
+  it('asking to leave during a game is pending; the seat is released automatically when the game is over', async () => {
+    const st = room(4);
+    await toBetting(st);
+    expect(viewFor(st, uid(2)).options.leave).toBe(true);
+    expect(leave(st, uid(2), now)).toEqual([{ e: 'leave_pending', seat: 2, name: 'Ravi' }]);
+    expect(st.players).toHaveLength(4); // still in this game
+    expect(viewFor(st, uid(0)).players[2].leaving).toBe(true);
+    expect(viewFor(st, uid(2)).options).toMatchObject({ leave: false, cancelLeave: true });
+    a(st, 3, 'blind'); a(st, 2, 'blind'); // Ravi can still play the hand
+    finish(st);
+    expect(st.players).toHaveLength(4); // the result is shown with everyone
+    const ev = startGame(st, uid(0), now);
+    expect(ev).toContainEqual(expect.objectContaining({ e: 'left', name: 'Ravi' }));
+    expect(st.players.map((p) => p.name)).toEqual(['Rc', 'Srinu', 'Kiran']); // no ghost, no blocked seat
+    expect(st.departed.map((r) => r.name)).toEqual(['Ravi']);
+    expect(st.pot).toBe(3); // the next game simply carries on with three
+    const ravi = st.departed[0];
+    expect(st.players.reduce((t, p) => t + p.coins - p.loan, 0) + st.pot + ravi.balance - ravi.outstandingLoan).toBe(400); // Ravi took his coins with him
+  });
+
+  it('a leaver who already closed the app is packed for automatically; a dealer who leaves passes the deal on', async () => {
+    const st = room(4);
+    await toBetting(st);
+    leave(st, uid(3), now);
+    setConnected(st, uid(3), false);
+    expect(st.turn).toBe(3);
+    const task = nextBotTask(st, now)!;
+    expect(task.uid).toBe(uid(3));
+    runBot(st, uid(3), task.at);
+    expect(st.players[3].status).toBe('packed');
+    // seat 2 wins, deals the next game, and then leaves too
+    winFor(st, 2);
+    expect(st.dealerUid).toBe(uid(2));
+    leave(st, uid(2), now); // between games: still pending until the next game starts
+    next(st);
+    expect(st.players.map((p) => p.name)).toEqual(['Rc', 'Srinu']);
+    expect(st.dealerUid).toBe(uid(1)); // the deal passed to the player on the leaver's right
+    expect(st.phase).toBe('shuffling');
+  });
+
+  it('a pending leave can be cancelled; the admin never leaves (calls off instead); at Placecut leaving is immediate', async () => {
+    const st = room(3);
+    await toBetting(st);
+    expectCode(() => leave(st, uid(0), now), 'admin_cannot_leave');
+    leave(st, uid(1), now);
+    cancelLeave(st, uid(1), now);
+    finish(st); next(st);
+    expect(st.players).toHaveLength(3);
+    await shuffleIn(st); cutMiss(st); dealIt(st); finish(st);
+    toPlacecut(st);
+    leave(st, uid(1), now);
+    expect(st.players.map((p) => p.name)).toEqual(['Rc', 'Ravi']);
+    expect(viewFor(st, uid(0)).scorecard!.rows.map((r) => r.name)).toContain('Srinu'); // still in the settlement
+  });
+});
+
+describe('Well Cut 1-card game: the player on the dealer’s left chooses Highest or Lowest (rule amendment)', () => {
+  async function toOneCard(st: State) {
+    await wellCutThenNext(st);
+    for (let g = 0; g < 3; g++) { await shuffleIn(st); dealIt(st); finish(st); next(st); }
+    expect(st.cardsEach).toBe(1);
+  }
+
+  it('nothing is dealt until the choice is made; nothing is assumed by default', async () => {
+    const st = room(3);
+    await toOneCard(st);
+    await shuffleIn(st);
+    const left = cutterSeat(st);
+    expect(st.oneCard).toEqual({ chooser: uid(left), low: null });
+    expect(viewFor(st, uid(left)).options.chooseOneCard).toBe(true);
+    expect(viewFor(st, st.dealerUid).options.deal).toBe(false);
+    expectCode(() => deal(st, st.dealerUid, now), 'awaiting_choice');
+    const other = (left + 1) % 3;
+    expectCode(() => chooseOneCard(st, uid(other), true, now), 'not_chooser');
+    chooseOneCard(st, uid(left), true, now);
+    expect(st.ledger.at(-1)).toMatchObject({ type: 'choice', note: 'Chose: Lowest card wins' });
+    expect(viewFor(st, uid(other)).oneCard).toEqual({ chooser: left, low: true });
+    deal(st, st.dealerUid, now);
+    expect(st.phase).toBe('betting');
+  });
+
+  it('Lowest card wins at the Show when chosen; Highest when chosen', async () => {
+    for (const low of [true, false]) {
+      const st = room(2);
+      await toOneCard(st);
+      await shuffleIn(st, rig(st, { 0: ['2c'], 1: ['Ks'] }, 1));
+      chooseOneCard(st, st.oneCard!.chooser, low, now);
+      deal(st, st.dealerUid, now);
+      a(st, st.turn, 'show');
+      expect(st.result!.winner).toBe(low ? 0 : 1);
+    }
+  });
+
+  it('if the chooser does not choose in time the server picks at random (not always Highest)', async () => {
+    const picks = new Set<boolean>();
+    for (let k = 0; k < 24 && picks.size < 2; k++) {
+      const st = room(3);
+      await toOneCard(st);
+      await shuffleIn(st);
+      const ev = onDeadline(st, st.deadline!.at);
+      expect(ev[0]).toMatchObject({ e: 'onecard', auto: true });
+      picks.add(st.oneCard!.low!);
+    }
+    expect(picks).toEqual(new Set([true, false]));
+  });
+
+  it('a computer player on the dealer’s left makes the choice', async () => {
+    const st = room(2);
+    await toOneCard(st);
+    st.players[cutterSeat(st)].uid = 'cpu:9';
+    st.oneCard = null; st.phase = 'shuffling';
+    await shuffleIn(st);
+    const task = nextBotTask(st, now)!;
+    expect(task.uid).toBe('cpu:9');
+    runBot(st, 'cpu:9', task.at);
+    expect(st.oneCard!.low).not.toBeNull();
+  });
+});
+
+describe('period timer (rule amendment)', () => {
+  it('is 20 minutes unless the admin increases it; a running period moves with it', async () => {
+    const st = room(3);
+    expect(viewFor(st, uid(0)).roundMinutes).toBe(20);
+    startGame(st, uid(0), now);
+    expect(st.roundEndsAt).toBe(now + 20 * 60_000);
+    expectCode(() => setRoundMinutes(st, uid(1), 30, now), 'not_admin');
+    expectCode(() => setRoundMinutes(st, uid(0), 15, now), 'bad_minutes');
+    setRoundMinutes(st, uid(0), 30, now);
+    expect(st.roundEndsAt).toBe(now + 30 * 60_000);
+    expect(st.ledger.at(-1)).toMatchObject({ type: 'admin', note: 'Period length set to 30 minutes' });
+    await shuffleIn(st); cutMiss(st); dealIt(st); finish(st);
+    toPlacecut(st);
+    startGame(st, uid(0), now);
+    expect(st.roundEndsAt).toBe(now + 30 * 60_000); // the next period keeps the admin's choice
+  });
+});
+
 describe('compulsory Well Cut 10 minutes into every period', () => {
   /** Play one whole game (Well Cut games have no cut). */
   async function play(st: State) {
     await shuffleIn(st);
     if (st.phase === 'cutting') cutMiss(st);
-    deal(st, st.dealerUid, now);
+    dealIt(st);
     finish(st);
   }
 
@@ -344,7 +486,7 @@ describe('compulsory Well Cut 10 minutes into every period', () => {
       sizes.push(st.cardsEach);
       await shuffleIn(st);
       expect(st.phase).toBe('dealing'); // no cut
-      deal(st, st.dealerUid, now); finish(st);
+      dealIt(st); finish(st);
     }
     expect(sizes).toEqual([4, 3, 2, 1]);
     next(st);
@@ -364,7 +506,7 @@ describe('compulsory Well Cut 10 minutes into every period', () => {
   it('no compulsory Well Cut in a period that already had one from the cut', async () => {
     const st = room(3, true);
     startGame(st, uid(0), now);
-    await shuffleIn(st); cutWell(st); deal(st, st.dealerUid, now); finish(st);
+    await shuffleIn(st); cutWell(st); dealIt(st); finish(st);
     for (let g = 0; g < 4; g++) { next(st); await play(st); } // the four Well Cut games
     now += 12 * 60_000; next(st);
     expect(st.cardsEach).toBe(3);
@@ -581,7 +723,7 @@ describe('Blind/Seen rotation (corrected local rule)', () => {
     a(st, 2, 'see'); a(st, 2, 'seen'); a(st, 1, 'blind');
     expect(viewFor(st, uid(0)).options.mustSeen).toBe(true);
     a(st, 0, 'pack'); a(st, 2, 'pack');
-    next(st); await shuffleIn(st); cutMiss(st); deal(st, st.dealerUid, now);
+    next(st); await shuffleIn(st); cutMiss(st); dealIt(st);
     a(st, st.turn, 'blind');
     expect(viewFor(st, uid(st.turn)).options.mustSeen).toBe(false);
   });
@@ -653,7 +795,7 @@ describe('bonuses (tests 21, 22, 32)', () => {
     await wellCutThenNext(st);
     expect(st.cardsEach).toBe(4);
     await shuffleIn(st, rig(st, { 2: ['9s', '9h', '9d', '9c'] }, 4));
-    deal(st, st.dealerUid, now);
+    dealIt(st);
     winFor(st, 2);
     expect(st.result!.bonus).toEqual({ kind: 'quad', total: 6, each: 3 });
   });
@@ -661,11 +803,11 @@ describe('bonuses (tests 21, 22, 32)', () => {
   it('Three of a Kind also pays in Well Cut game 2 (the 3-card game) when the holder wins', async () => {
     const st = room(3);
     await wellCutThenNext(st);
-    await shuffleIn(st); deal(st, st.dealerUid, now); finish(st); // Well Cut game 1 (4 cards)
+    await shuffleIn(st); dealIt(st); finish(st); // Well Cut game 1 (4 cards)
     next(st);
     expect(st.cardsEach).toBe(3);
     await shuffleIn(st, rig(st, { 2: ['Ks', 'Kh', 'Kd'] }, 3));
-    deal(st, st.dealerUid, now);
+    dealIt(st);
     winFor(st, 2);
     expect(st.result!.winner).toBe(2);
     expect(st.result!.bonus).toEqual({ kind: 'trail', total: 6, each: 3 });
@@ -677,7 +819,7 @@ describe('bonuses (tests 21, 22, 32)', () => {
     await shuffleIn(st);
     cutWell(st); deal(st, uid(0), now); a(st, st.turn, 'pack');
     for (let g = 2; g <= 4; g++) {
-      next(st); await shuffleIn(st); deal(st, st.dealerUid, now); a(st, st.turn, 'pack');
+      next(st); await shuffleIn(st); dealIt(st); a(st, st.turn, 'pack');
       if (st.cardsEach < 3) expect(st.result!.bonus).toBeNull(); // game 2 has 3 cards: a trail there does pay
     }
   });
@@ -778,7 +920,7 @@ describe('bank, loans and elimination (tests 24, 25)', () => {
     expect(st.players).toHaveLength(3);
     // borrows during the game, plays the next one
     requestPlayerLoan(st, uid(2), 1, 25, now); answerPlayerLoan(st, uid(1), 1, true, now);
-    await shuffleIn(st); cutMiss(st); deal(st, st.dealerUid, now);
+    await shuffleIn(st); cutMiss(st); dealIt(st);
     a(st, st.turn, 'pack');
     next(st);
     expect(st.players[2].status).toBe('in');
@@ -800,7 +942,7 @@ describe('rounds, Placecut and settlement (tests 26, 28, 29)', () => {
     expect(onDeadline(st, now + 10_000)).toEqual([]); // the admin starts the next game
     next(st);
     expect(st.game).toBe(2);
-    await shuffleIn(st); cutMiss(st); deal(st, st.dealerUid, now);
+    await shuffleIn(st); cutMiss(st); dealIt(st);
     now += 21 * 60_000; // time runs out during game 2
     a(st, st.turn, 'blind'); // the game is not interrupted
     while (st.phase === 'betting') a(st, st.turn, 'pack');
@@ -835,7 +977,7 @@ describe('rounds, Placecut and settlement (tests 26, 28, 29)', () => {
     expect(ravi.net).toBe(ravi.balance - 100 - 30);
     toPlacecut(st);
     startGame(st, uid(0), now);
-    await shuffleIn(st); cutMiss(st); deal(st, st.dealerUid, now);
+    await shuffleIn(st); cutMiss(st); dealIt(st);
     while (st.phase === 'betting') a(st, st.turn, 'pack');
     card = viewFor(st, uid(1)).scorecard!;
     expect(card.round).toBe(2);
@@ -879,7 +1021,7 @@ describe('timer switch and games with 2–7 players (tests 2, 32)', () => {
       for (let g = 0; g < 25; g++) {
         await shuffleIn(st);
         if (st.phase === 'cutting') cut(st, cutter(st), st.cutBar!.startAt + Math.random() * 8000, now);
-        deal(st, st.dealerUid, now);
+        dealIt(st);
         let guard = 400;
         while (st.phase === 'betting' && guard-- > 0) {
           const i = st.turn, v = viewFor(st, uid(i)), r = Math.random();

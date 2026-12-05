@@ -3,7 +3,7 @@ import {
   type GameEvent, type Scorecard, type State, type Tx, DANKA_RULES, GameError, act, answerPlayerLoan, callOff, cancelPlayerLoan, commitmentInput, createRoom, cut, deal,
   isBotUid, newBot, nextBotTask, runBot,
   deckString, freshDeck, join, leave, removePlayer, needsDeck, onDeadline, prepareDeck, randomHex, seatOf, sessionReport, setConnected, setTableSize,
-  requestPlayerLoan, setTimer, sha256Hex, shuffle, startGame, takeLoan, viewFor,
+  requestPlayerLoan, setTimer, setRoundMinutes, chooseOneCard, cancelLeave, sha256Hex, shuffle, startGame, takeLoan, viewFor,
 } from '@danka/engine';
 import { ROOM_TTL_MS } from './codes';
 import { CLOSE, THROWABLES, type ClientMsg, type ServerMsg } from './protocol';
@@ -220,14 +220,19 @@ export class Room extends DurableObject<Env> {
           if (!p) return this.send(ws, { t: 'error', code: 'no_player', message: 'That seat is empty.' });
           if (isBotUid(p.uid)) return this.commit(leave(g, p.uid, now));
           const events = removePlayer(g, me.uid, Number(msg.seat), now);
-          await this.commit(events);
           for (const s of this.ctx.getWebSockets(p.uid)) { try { s.close(CLOSE.LEFT, 'removed'); } catch { /* already closed */ } }
-          return;
+          return this.commit(events);
         }
         case 'call_off':
           return this.commit(callOff(g, me.uid, now));
         case 'timer':
           return this.commit(setTimer(g, me.uid, !!msg.on, now));
+        case 'period':
+          return this.commit(setRoundMinutes(g, me.uid, Number(msg.minutes), now));
+        case 'choose':
+          return this.commit(chooseOneCard(g, me.uid, !!msg.low, now));
+        case 'leave_cancel':
+          return this.commit(cancelLeave(g, me.uid, now));
         case 'size':
           return this.commit(setTableSize(g, me.uid, Number(msg.size)));
         case 'cut':
@@ -235,9 +240,10 @@ export class Room extends DurableObject<Env> {
         case 'deal':
           return this.commit(deal(g, me.uid, now));
         case 'leave': {
+          // between periods the player leaves at once; during a game the exit waits for the game to end
           const events = leave(g, me.uid, now);
           await this.commit(events);
-          ws.close(CLOSE.LEFT, 'left');
+          if (events.some((e) => e.e === 'left')) ws.close(CLOSE.LEFT, 'left');
           return;
         }
         case 'report': {
@@ -332,6 +338,8 @@ export class Room extends DurableObject<Env> {
     s.botUid = task?.uid ?? null;
     s.seq++;
     this.flushLedger();
+    // players whose seat was released (left after a game, or removed) are sent out of the room
+    for (const e of events) if (e.e === 'left' && e.uid) for (const w of this.ctx.getWebSockets(e.uid)) { try { w.close(CLOSE.LEFT, 'left'); } catch { /* closed */ } }
     await this.persist();
     await this.scheduleAlarm();
     this.broadcastState(events);

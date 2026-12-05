@@ -46,6 +46,8 @@ export interface Player {
   seen: boolean;
   cards: Card[];
   connected: boolean;
+  /** Asked to leave during a game: removed automatically once the game is over. */
+  leaving?: boolean;
   /** §9 Blind actions made while every other active player was Seen. */
   extraBlinds: number;
   /** Coins put into the current pot. */
@@ -60,7 +62,7 @@ export interface Player {
 
 export type TxType =
   | 'initial' | 'opening' | 'blind' | 'seen' | 'show' | 'sideshow' | 'pot_win' | 'bonus_in' | 'bonus_out'
-  | 'loan' | 'p2p_in' | 'p2p_out' | 'eliminated' | 'placecut' | 'leave' | 'admin';
+  | 'loan' | 'p2p_in' | 'p2p_out' | 'eliminated' | 'placecut' | 'leave' | 'admin' | 'choice';
 
 /** §17 One ledger entry. `amount` is + for coins in, − for coins out. */
 export interface Tx {
@@ -212,13 +214,18 @@ export interface CutBar {
 }
 
 export interface Deadline {
-  kind: 'turn' | 'cut' | 'deal' | 'next_game';
+  kind: 'turn' | 'cut' | 'deal' | 'next_game' | 'choice';
   at: number;
 }
 
 export type GameEvent =
   | { e: 'joined'; seat: number; name: string; rejoined: boolean }
-  | { e: 'left'; name: string }
+  | { e: 'left'; name: string; uid?: string }
+  | { e: 'leave_pending'; seat: number; name: string }
+  | { e: 'leave_cancel'; seat: number; name: string }
+  | { e: 'period_length'; minutes: number; endsAt: number | null }
+  /** Well Cut 1-card game: the player on the dealer's left chose which card wins. */
+  | { e: 'onecard'; seat: number; low: boolean; auto: boolean }
   | { e: 'start'; game: number }
   | { e: 'period'; round: number; endsAt: number }
   | { e: 'game'; game: number; cardsEach: number; wellCutGame: number | null; forced?: boolean }
@@ -291,6 +298,8 @@ export interface State {
   declines: string[];
   lastCut: CutInfo | null;
   cutBar: CutBar | null;
+  /** Well Cut 1-card game: who chooses, and whether the Lowest card wins (null = not chosen yet). */
+  oneCard?: { chooser: string; low: boolean | null } | null;
   commit: string | null;
   /** Server-only: the current deck and salt. Never sent to phones before the game ends. */
   secret: { deck: string; salt: string; cards: Card[] } | null;
@@ -454,16 +463,53 @@ function rowFor(st: State, p: Player, left: boolean): ScoreRow {
 }
 
 /** Leave the room: only before the first game or at a settlement. History, bank loans and player loans stay recorded. */
+/**
+ * A player may ask to leave at any time. Between periods (or before the first) they leave at once. During a
+ * game the exit is pending: they finish (or pack) the game, and their seat is released automatically before
+ * the next game starts, with no admin action. If they have already closed the app, the server plays their
+ * remaining moves as packs (see bots.ts) so the table is never held up.
+ */
 export function leave(st: State, uid: string, now: number): GameEvent[] {
   const i = requireSeat(st, uid);
   if (uid === st.adminUid) fail('admin_cannot_leave', 'The admin calls off the tournament instead of leaving.');
-  if (!atBoundary(st) && st.phase !== 'ended') fail('round_in_progress', 'You can leave at the next Placecut, when the 20 minutes are up.');
   const p = st.players[i];
-  st.requests = st.requests.filter((r) => r.from !== uid && r.to !== uid);
-  tx(st, now, i, 'leave', 0, `Left with ${p.coins} coins, bank loan ${p.loan}, owes players ${owesPlayers(st, uid)}, owed ${owedByPlayers(st, uid)}`);
+  if (atBoundary(st) || st.phase === 'ended') return removeSeat(st, i, now, 'Left');
+  if (p.leaving) return [];
+  p.leaving = true;
+  tx(st, now, i, 'leave', 0, 'Asked to leave: leaves when this game is over');
+  return [{ e: 'leave_pending', seat: i, name: p.name }];
+}
+
+/** Changed their mind before the game ended. */
+export function cancelLeave(st: State, uid: string, now: number): GameEvent[] {
+  const i = requireSeat(st, uid);
+  const p = st.players[i];
+  if (!p.leaving) return [];
+  p.leaving = false;
+  tx(st, now, i, 'leave', 0, 'Stays: cancelled leaving');
+  return [{ e: 'leave_cancel', seat: i, name: p.name }];
+}
+
+/** Take a player off the table: their scores go into the settlement and their seat is free. */
+function removeSeat(st: State, i: number, now: number, how: string): GameEvent[] {
+  const p = st.players[i];
+  st.requests = st.requests.filter((r) => r.from !== p.uid && r.to !== p.uid);
+  tx(st, now, i, 'leave', 0, `${how} with ${p.coins} coins, bank loan ${p.loan}, owes players ${owesPlayers(st, p.uid)}, owed ${owedByPlayers(st, p.uid)}`);
   st.departed.push(rowFor(st, p, true));
+  if (st.dealerUid === p.uid) {
+    // the deal passes to the next player on the dealer's right
+    const n = st.players.length;
+    for (let k = 1; k < n; k++) { const q = st.players[(i - k + n) % n]; if (!q.leaving) { st.dealerUid = q.uid; break; } }
+  }
   st.players.splice(i, 1);
-  return [{ e: 'left', name: p.name }];
+  return [{ e: 'left', name: p.name, uid: p.uid }];
+}
+
+/** Release the seats of everyone who asked to leave during the game that just ended. */
+function processLeaves(st: State, now: number): GameEvent[] {
+  const ev: GameEvent[] = [];
+  for (let i = st.players.length - 1; i >= 0; i--) if (st.players[i].leaving) ev.push(...removeSeat(st, i, now, 'Left after the game'));
+  return ev;
 }
 
 /** At Placecut (or before the first period) the admin may remove a player; their scores are kept in the settlement. */
@@ -473,12 +519,28 @@ export function removePlayer(st: State, uid: string, seat: number, now: number):
   const p = st.players[seat];
   if (!p) fail('no_player', 'That seat is empty.');
   if (p.uid === st.adminUid) fail('admin_cannot_leave', 'The admin calls off the tournament instead of leaving.');
-  st.requests = st.requests.filter((r) => r.from !== p.uid && r.to !== p.uid);
   tx(st, now, seatOf(st, uid), 'admin', 0, `Removed ${p.name}`);
-  tx(st, now, seat, 'leave', 0, `Removed by the admin with ${p.coins} coins, bank loan ${p.loan}, owes players ${owesPlayers(st, p.uid)}, owed ${owedByPlayers(st, p.uid)}`);
-  st.departed.push(rowFor(st, p, true));
-  st.players.splice(seat, 1);
-  return [{ e: 'left', name: p.name }];
+  return removeSeat(st, seat, now, 'Removed by the admin');
+}
+
+/**
+ * The admin sets how long each period runs before Placecut: 20 minutes unless changed (up to 120).
+ * A running period's end moves with it.
+ */
+export function setRoundMinutes(st: State, uid: string, minutes: number, now: number): GameEvent[] {
+  if (uid !== st.adminUid) fail('not_admin', 'Only the admin can change the timer.');
+  const m = Math.round(minutes);
+  if (!(m >= 20 && m <= 120)) fail('bad_minutes', 'Choose between 20 and 120 minutes.');
+  const old = st.rules.roundMinutes;
+  if (m === old) return [];
+  st.rules.roundMinutes = m;
+  if (st.roundEndsAt !== null) {
+    const was = st.roundEndsAt;
+    st.roundEndsAt = Math.max(now, was + (m - old) * 60_000);
+    if (st.deadline?.kind === 'next_game' && st.deadline.at === was) st.deadline.at = st.roundEndsAt;
+  }
+  tx(st, now, seatOf(st, uid), 'admin', 0, `Period length set to ${m} minutes`);
+  return [{ e: 'period_length', minutes: m, endsAt: st.roundEndsAt }];
 }
 
 export function setTableSize(st: State, uid: string, size: number): GameEvent[] {
@@ -529,11 +591,13 @@ export function startGame(st: State, uid: string, now: number): GameEvent[] {
   st.roundGames = 0;
   st.callOff = false;
   for (const p of st.players) p.roundStartCoins = p.coins;
-  tx(st, now, seatOf(st, uid), 'admin', 0, `20-minute period ${st.round} started`);
+  tx(st, now, seatOf(st, uid), 'admin', 0, `${st.rules.roundMinutes}-minute period ${st.round} started`);
   return [{ e: 'period', round: st.round, endsAt: st.roundEndsAt }, ...startNext(st, now)];
 }
 
 function startNext(st: State, now: number): GameEvent[] {
+  const left = processLeaves(st, now);
+  if (left.length) return left.concat(startNext(st, now));
   const playable = st.players.filter((_, i) => canPlay(st, i));
   if (playable.length < st.rules.minPlayers) return enterPlacecut(st, now);
   const dealer = st.players.findIndex((p) => p.uid === st.dealerUid);
@@ -543,6 +607,7 @@ function startNext(st: State, now: number): GameEvent[] {
 
 function beginGame(st: State, now: number): GameEvent[] {
   const ev: GameEvent[] = [];
+  st.oneCard = null;
   st.players.forEach((p, i) => {
     // A player with no coins and no bank loan left sits this game out (they can still borrow from players).
     if (canPlay(st, i)) p.status = 'in';
@@ -622,6 +687,12 @@ export function prepareDeck(st: State, deck: Card[], salt: string, commit: strin
     lockCards(st);
     st.phase = 'dealing';
     if (st.timerOn) st.deadline = { kind: 'deal', at: now + st.rules.turnSeconds * 1000 };
+    // Rule amendment: in the final single-card Well Cut game the player on the dealer's left decides, before
+    // anyone has a card, whether the Highest or the Lowest card wins. Nothing is assumed by default.
+    if (st.cardsEach === 1) {
+      st.oneCard = { chooser: st.players[cutterSeat(st)].uid, low: null };
+      st.deadline = { kind: 'choice', at: now + st.rules.choiceSeconds * 1000 };
+    }
   } else {
     st.phase = 'cutting';
     st.cutBar = makeCutBar(st.rules, now);
@@ -716,8 +787,30 @@ export function cut(st: State, uid: string | null, at: number, now: number): Gam
 }
 
 /** The dealer distributes the locked cards. Pass uid null for the automatic deal (timer on). */
+/**
+ * Well Cut 1-card game: the player on the dealer's left chooses Highest or Lowest card wins, before the deal.
+ * `uid` null is the server choosing at random for a player who did not choose in time (never "Highest" by default).
+ */
+export function chooseOneCard(st: State, uid: string | null, low: boolean, now: number): GameEvent[] {
+  if (st.phase !== 'dealing' || !st.oneCard || st.oneCard.low !== null) fail('no_choice', 'There is nothing to choose right now.');
+  const oc = st.oneCard!;
+  if (uid !== null && uid !== oc.chooser) fail('not_chooser', 'The player on the dealer’s left chooses.');
+  oc.low = low;
+  const seat = seatOf(st, oc.chooser);
+  tx(st, now, seat, 'choice', 0, `${uid === null ? 'Chosen at random (no choice in time)' : 'Chose'}: ${low ? 'Lowest' : 'Highest'} card wins`);
+  st.deadline = st.timerOn ? { kind: 'deal', at: now + st.rules.turnSeconds * 1000 } : null;
+  return [{ e: 'onecard', seat, low, auto: uid === null }];
+}
+
+/** Compare two hands for this game: in the 1-card Well Cut game the chooser may have made the Lowest card win. */
+function beats(st: State, a: HandValue, b: HandValue): number {
+  const c = compareHands(a, b);
+  return st.cardsEach === 1 && st.oneCard?.low ? -c : c;
+}
+
 export function deal(st: State, uid: string | null, now: number): GameEvent[] {
   if (st.phase !== 'dealing') fail('not_dealing', 'Nothing to deal right now.');
+  if (st.oneCard && st.oneCard.low === null) fail('awaiting_choice', `Waiting for ${st.players[seatOf(st, st.oneCard.chooser)]?.name ?? 'the player on the dealer’s left'} to choose Highest or Lowest card wins.`);
   if (uid !== null && uid !== st.dealerUid) fail('not_dealer', 'Only the dealer deals.');
   const ev: GameEvent[] = [{ e: 'deal', dealer: dealerIndex(st), order: dealOrder(st), cardsEach: st.cardsEach, auto: uid === null }];
   st.phase = 'betting';
@@ -820,7 +913,7 @@ export function act(st: State, uid: string, action: Action, now: number): GameEv
       ev.push({ e: 'bet', seat: i, kind: 'show', amount: cost });
       const a = i, b = other;
       const ha = evaluate(st.players[a].cards), hb = evaluate(st.players[b].cards);
-      const winner = compareHands(ha, hb) > 0 ? a : b;
+      const winner = beats(st, ha, hb) > 0 ? a : b;
       st.players[a === winner ? b : a].status = 'packed';
       ev.push({ e: 'show', a, b, winner });
       const show: ShowInfo = { a, b, aCards: st.players[a].cards.map(cardCode), bCards: st.players[b].cards.map(cardCode), aHand: ha, bHand: hb };
@@ -839,7 +932,7 @@ export function act(st: State, uid: string, action: Action, now: number): GameEv
       st.seenStarted = true;
       ev.push({ e: 'bet', seat: i, kind: 'sideshow', amount: st.rules.sideshowCost });
       const hi = evaluate(p.cards), ht = evaluate(st.players[target].cards);
-      const loser = compareHands(hi, ht) > 0 ? target : i;
+      const loser = beats(st, hi, ht) > 0 ? target : i;
       st.players[loser].status = 'packed';
       ev.push({ e: 'sideshow', from: i, to: target, loser });
       break;
@@ -1026,7 +1119,7 @@ function buildScorecard(st: State, now: number, kind: Scorecard['kind']): Scorec
     results: kind === 'game' && last && last.game === st.game ? [last] : [],
     totalPot: st.totalPot, totalBonus: st.totalBonus, wellCuts: st.wellCutCount, loansIssued: st.bankLoansTotal,
     loans: st.p2p.map((l) => ({ ...l })), loanLog: kind === 'game' ? [] : [...st.p2pLog],
-    rows: [...rows, ...(kind === 'final' ? st.departed : [])],
+    rows: [...rows, ...(kind === 'game' ? [] : st.departed)],
   };
 }
 
@@ -1038,13 +1131,14 @@ function saveCard(st: State, card: Scorecard) {
 
 /** §14 Placecut: settlement scorecards for everyone, join/leave, then the admin starts the next 20 minutes. */
 function enterPlacecut(st: State, now: number): GameEvent[] {
+  const left = processLeaves(st, now);
   st.phase = 'placecut';
   st.turn = -1;
   st.deadline = null;
   st.roundEndsAt = null;
   saveCard(st, buildScorecard(st, now, 'placecut'));
   st.players.forEach((p, i) => tx(st, now, i, 'placecut', 0, `Placecut ${st.round}: balance ${p.coins}, bank loan ${p.loan}, owes players ${owesPlayers(st, p.uid)}, owed ${owedByPlayers(st, p.uid)}`));
-  return [{ e: 'placecut', round: st.round }];
+  return [...left, { e: 'placecut', round: st.round }];
 }
 
 function endSession(st: State, now: number): GameEvent[] {
@@ -1081,7 +1175,9 @@ export function onDeadline(st: State, now: number): GameEvent[] {
     case 'cut':
       return st.phase === 'cutting' ? cut(st, null, now, now) : [];
     case 'deal':
-      return st.phase === 'dealing' ? deal(st, null, now) : [];
+      return st.phase === 'dealing' && !(st.oneCard && st.oneCard.low === null) ? deal(st, null, now) : [];
+    case 'choice':
+      return st.phase === 'dealing' && st.oneCard && st.oneCard.low === null ? chooseOneCard(st, null, cryptoRandInt(2) === 1, now) : [];
     case 'turn': {
       if (st.phase !== 'betting' || st.turn < 0) return [];
       const ev: GameEvent[] = [];
@@ -1136,7 +1232,13 @@ export interface PlayerView {
     owed: number;
     /** Coins this player has put into the current pot. */
     put: number;
+    /** Asked to leave; their seat is released when this game is over. */
+    leaving: boolean;
   }[];
+  /** Well Cut 1-card game: who chooses and what they chose (null = still choosing). */
+  oneCard: { chooser: number; low: boolean | null } | null;
+  /** Minutes in each period before Placecut (20 unless the admin changed it). */
+  roundMinutes: number;
   /** Outstanding player loans (everyone can see who owes whom). */
   p2p: P2PLoan[];
   /** My open request (as borrower) and requests waiting for my answer (as lender). */
@@ -1155,7 +1257,7 @@ export interface PlayerView {
   options: {
     see: boolean; blind: boolean; seen: boolean; pack: boolean;
     show: number | null; sideshow: { cost: number; target: number } | null;
-    cut: boolean; deal: boolean;
+    cut: boolean; deal: boolean; chooseOneCard: boolean; cancelLeave: boolean;
     loan: { left: number; needed: number } | null;
     /** Final lending rule: may ask another player for a loan. */
     borrow: boolean;
@@ -1191,6 +1293,8 @@ export function viewFor(st: State, uid: string): PlayerView {
     game: st.game, roundGames: st.roundGames, dealer: d, cutter: cutterSeat(st), turn: st.turn, pot: st.pot, cardsEach: st.cardsEach,
     wellCut: { active: st.wellCut.active, game: wellCutGameNo(st), sequence: st.rules.wellCutSequence, next: !!st.wellCutNext || (st.phase === 'game_over' && st.wellCut.active && st.wellCut.index === 0) },
     wellCutCount: st.wellCutCount,
+    oneCard: st.oneCard ? { chooser: seatOf(st, st.oneCard.chooser), low: st.oneCard.low } : null,
+    roundMinutes: st.rules.roundMinutes,
     lastCut: st.phase === 'cutting' ? null : st.lastCut,
     cutBar: st.phase === 'cutting' ? st.cutBar : null,
     rules: { blind: st.rules.blindCost, seen: st.rules.seenCost, sideshow: st.rules.sideshowCost, maxLoan: st.rules.maxLoan, startingCoins: st.rules.startingCoins, extraBlinds: st.rules.extraBlindActions, turnSeconds: st.rules.turnSeconds, wellCutZone: st.rules.wellCutZone },
@@ -1200,7 +1304,7 @@ export function viewFor(st: State, uid: string): PlayerView {
       cardCount: p.cards.length, cards: (i === me && (p.seen || over)) || shown.includes(i) ? p.cards.map(cardCode) : null,
       isAdmin: p.uid === st.adminUid, isDealer: i === d,
       extraBlindsLeft: st.phase === 'betting' && onlyBlindLeft(st, i) ? Math.max(0, st.rules.extraBlindActions - p.extraBlinds) : null,
-      owes: owesPlayers(st, p.uid), owed: owedByPlayers(st, p.uid), put: p.contributed,
+      owes: owesPlayers(st, p.uid), owed: owedByPlayers(st, p.uid), put: p.contributed, leaving: !!p.leaving,
     })),
     p2p: st.p2p,
     myRequest: myReq ? { id: myReq.id, to: seatOf(st, myReq.to), amount: myReq.amount } : null,
@@ -1221,14 +1325,17 @@ export function viewFor(st: State, uid: string): PlayerView {
       show,
       sideshow,
       cut: st.phase === 'cutting' && me >= 0 && me === cutterSeat(st),
-      deal: st.phase === 'dealing' && mine?.uid === st.dealerUid,
+      deal: st.phase === 'dealing' && mine?.uid === st.dealerUid && !(st.oneCard && st.oneCard.low === null),
+      chooseOneCard: st.phase === 'dealing' && !!st.oneCard && st.oneCard.low === null && mine?.uid === st.oneCard.chooser,
       loan: mine && st.phase !== 'ended' && loanLeft(st, me) > 0 ? { left: loanLeft(st, me), needed } : null,
       borrow: !!mine && st.phase !== 'ended' && canBorrowFromPlayers(st, me),
       mustSeen: forced,
       startGame: isAdmin && ((between && st.players.filter((_, i) => canPlay(st, i)).length >= st.rules.minPlayers) || (st.phase === 'game_over' && !st.callOff)),
       placecutDue: st.phase === 'game_over' && placecutDue(st, Date.now()),
       callOff: isAdmin && st.phase !== 'ended' && !st.callOff,
-      leave: !!mine && !isAdmin && (atBoundary(st) || st.phase === 'ended'),
+      // anyone but the admin may ask to leave at any time; during a game it takes effect when the game is over
+      leave: !!mine && !isAdmin && !mine.leaving,
+      cancelLeave: !!mine && !!mine.leaving,
       tableSize: isAdmin && atBoundary(st),
     },
   };

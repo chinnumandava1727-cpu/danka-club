@@ -45,18 +45,24 @@ the state machine is `packages/engine/src/danka.ts`; hand comparisons are `packa
   the tap arrived.
 - Ranking follows the group's Local Card Rules (`packages/engine/src/hands.ts`):
   3 cards Trail > Pure Sequence > Sequence > Colour > Pair > High; 2 cards Pair (22 highest, then AA) > Pure Sequence >
-  Sequence > Colour > High; 4 cards Four of a Kind, otherwise the best 3 of the 4; 1 card highest card.
+  Sequence > Colour > High; 4 cards Four of a Kind, otherwise the best 3 of the 4; 1 card (final Well Cut game): before the deal the player on
+  the dealer's left chooses **Highest card wins** or **Lowest card wins** (no default; if they don't choose within 45 s
+  the server picks at random). Lowest: 2 is the lowest card, Ace the highest, and on equal cards the lower suit wins.
   Ace runs: A-K-Q highest, A-2-3 next. Three of a Kind bonus pays in every 3-card game, Well Cut game 2 included.
   A Sequence needs every card in a different suit; Colour needs every card in one suit. Ties: sort highest first,
   compare values, then suits card by card (Spades > Hearts > Diamonds > Clubs), so there is never a draw.
 - Bonus N×(N−1), only when the holder wins the game: Three of a Kind in normal 3-card games, Four of a Kind in Well Cut game 1.
-- **Tournament:** the admin starts a 20-minute period (server clock). Games follow one another; after each game its
+- **Tournament:** the admin starts a period (server clock), **20 minutes by default**; the admin can make it longer
+  (Admin controls → Placecut timer, up to 120 minutes). Games follow one another; after each game its
   settlement is shown and the admin starts the next game. When the 20 minutes are up, the game in progress finishes
   (a Well Cut sequence too) and **Placecut** opens: everyone goes straight back to the waiting room, where players may
   join (100 coins) or leave, the admin may add or remove players, the Placecut settlement can be opened, and the admin
-  starts the next 20 minutes. Placecuts keep coming every 20 minutes like a tournament until the admin calls it off. Nothing ever resets: balances, totals, bonuses, bank and player loans (each
+  starts the next period. Placecuts keep coming after every period like a tournament until the admin calls it off. Nothing ever resets: balances, totals, bonuses, bank and player loans (each
   recorded with lender, borrower, amount, game and time), settlements and the full history carry forward until the
   admin calls off the tournament (the current game finishes first).
+- **Leaving:** any player except the admin can leave at any time. During a game the exit is pending: they finish the
+  hand (or close the app, and then the server packs for them), and before the next game their seat is released
+  automatically with their scores kept in the settlement. Between periods they leave at once. No admin action needed.
 - **Play with computer:** Home → Play with computer seats 1–9 computer players at once (solo play). The admin can
   also add or remove computer players in the waiting room or at Placecut to fill seats. They are played by the server
   with the same rules engine (`packages/engine/src/bots.ts`): human-like pauses, bets by hand strength, bank and

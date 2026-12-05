@@ -25,6 +25,8 @@ export interface DankaRules {
   wellCutSequence: number[];
   /** Turn timer, used only when the admin switches it on (off by default). On time-out the player packs. */
   turnSeconds: number;
+  /** Seconds the player on the dealer's left has to choose Highest/Lowest in the 1-card Well Cut game (then random). */
+  choiceSeconds: number;
   /** §14 Length of a playing period; Placecut follows the game in progress when it ends. */
   roundMinutes: number;
   /** Minutes into each period after which the next new game is a compulsory Well Cut (once per period). */
@@ -59,6 +61,7 @@ export const DANKA_RULES: Readonly<DankaRules> = Object.freeze({
   normalCards: 3,
   wellCutSequence: [4, 3, 2, 1],
   turnSeconds: 30,
+  choiceSeconds: 45,
   roundMinutes: 20,
   forcedWellCutMinutes: 10,
   nextGameSeconds: 8,

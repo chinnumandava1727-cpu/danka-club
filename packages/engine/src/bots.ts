@@ -6,7 +6,7 @@
 import { type Card } from './cards';
 import { CAT, evaluate } from './hands';
 import {
-  BOT_PREFIX, canBorrowFromPlayers, type GameEvent, type State, act, activeSeats, answerPlayerLoan, cancelPlayerLoan, cut, cutterSeat, deal, isBotUid,
+  BOT_PREFIX, canBorrowFromPlayers, chooseOneCard, type GameEvent, type State, act, activeSeats, answerPlayerLoan, cancelPlayerLoan, cut, cutterSeat, deal, isBotUid,
   requestPlayerLoan, seatOf, takeLoan, viewFor,
 } from './danka';
 
@@ -65,14 +65,28 @@ function pickLender(st: State, uid: string) {
 /** Time for the deal to land on everyone's screen before the first bet. */
 const dealPause = (st: State) => (st.pot === 0 ? st.cardsEach * st.dealt.length * 150 + st.cardsEach * 700 : 0);
 
+/**
+ * Played by the server: computer players, and a person who asked to leave during a game and has already
+ * closed the app (their remaining moves are packs, so the table is never held up).
+ */
+export function isAuto(st: State, uid: string): boolean {
+  if (isBotUid(uid)) return true;
+  const p = st.players[seatOf(st, uid)];
+  return !!p && !!p.leaving && !p.connected;
+}
+
 /** The next computer move to make, if any, and when (people take a moment, so do the bots). */
 export function nextBotTask(st: State, now: number, rand = Math.random): BotTask | null {
-  for (const r of st.requests) if (isBotUid(r.to)) return { uid: r.to, at: Math.max(now, r.at + 1100 + rand() * 1200) };
+  for (const r of st.requests) if (isAuto(st, r.to)) return { uid: r.to, at: Math.max(now, r.at + 1100 + rand() * 1200) };
   if (st.phase === 'cutting') {
     const c = st.players[cutterSeat(st)];
-    if (c && isBotUid(c.uid)) return { uid: c.uid, at: Math.max(now, (st.cutBar?.startAt ?? now) + 700 + rand() * 2800) };
+    if (c && isAuto(st, c.uid)) return { uid: c.uid, at: Math.max(now, (st.cutBar?.startAt ?? now) + 700 + rand() * 2800) };
   }
-  if (st.phase === 'dealing' && isBotUid(st.dealerUid)) return { uid: st.dealerUid, at: now + 900 + rand() * 700 };
+  // the 1-card Well Cut game: the player on the dealer's left chooses Highest or Lowest before the deal
+  if (st.phase === 'dealing' && st.oneCard && st.oneCard.low === null) {
+    return isAuto(st, st.oneCard.chooser) ? { uid: st.oneCard.chooser, at: now + 1200 + rand() * 1500 } : null;
+  }
+  if (st.phase === 'dealing' && isAuto(st, st.dealerUid)) return { uid: st.dealerUid, at: now + 900 + rand() * 700 };
   // between games, a computer player who can't afford the next game asks another player for a loan
   if (st.phase === 'game_over' || st.phase === 'placecut') {
     for (const p of st.players) {
@@ -84,7 +98,7 @@ export function nextBotTask(st: State, now: number, rand = Math.random): BotTask
   }
   if (st.phase === 'betting' && st.turn >= 0) {
     const p = st.players[st.turn];
-    if (p && isBotUid(p.uid)) return { uid: p.uid, at: now + dealPause(st) + 650 + rand() * 1150 };
+    if (p && isAuto(st, p.uid)) return { uid: p.uid, at: now + dealPause(st) + 650 + rand() * 1150 };
   }
   return null;
 }
@@ -96,9 +110,12 @@ export function runBot(st: State, uid: string, now: number, rand = Math.random):
   const p = st.players[i];
   // a loan request for this bot: lend when it can spare the coins
   const req = st.requests.find((r) => r.to === uid);
-  if (req) return answerPlayerLoan(st, uid, req.id, p.coins >= req.amount + 10 && rand() < 0.75, now);
+  const person = !isBotUid(uid); // a person who left the app mid-game: decline, cut, deal, pack
+  if (req) return answerPlayerLoan(st, uid, req.id, !person && p.coins >= req.amount + 10 && rand() < 0.75, now);
   if (st.phase === 'cutting' && cutterSeat(st) === i) return cut(st, uid, now, now);
+  if (st.phase === 'dealing' && st.oneCard && st.oneCard.low === null) return st.oneCard.chooser === uid ? chooseOneCard(st, uid, rand() < 0.5, now) : [];
   if (st.phase === 'dealing' && st.dealerUid === uid) return deal(st, uid, now);
+  if (person) return st.phase === 'betting' && st.turn === i ? act(st, uid, { type: 'pack' }, now) : [];
   if ((st.phase === 'game_over' || st.phase === 'placecut') && wantsLoan(st, uid)) {
     const mine = st.requests.find((r) => r.from === uid);
     if (mine) return now - mine.at >= 9000 ? cancelPlayerLoan(st, uid) : [];
@@ -138,7 +155,8 @@ export function runBot(st: State, uid: string, now: number, rand = Math.random):
     return act(st, uid, { type: 'blind' }, now);
   }
 
-  const s = handStrength(p.cards);
+  // in the 1-card Well Cut game the chooser may have made the Lowest card win
+  const s = st.cardsEach === 1 && st.oneCard?.low ? 1 - handStrength(p.cards) : handStrength(p.cards);
   if (o.show !== null && active === 2) {
     if (s > 0.62 || (s > 0.4 && rand() < 0.3) || (p.contributed > 30 && rand() < 0.45)) return act(st, uid, { type: 'show' }, now);
   }

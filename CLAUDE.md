@@ -23,7 +23,7 @@ working, tested results, not code walkthroughs).
 
 ```bash
 npm install
-npm test             # engine rules tests (82 at last count); must all pass
+npm test             # engine rules tests (90 at last count); must all pass
 npm run typecheck    # engine + server + app
 npm run build        # builds app/dist (the Worker serves it)
 # local server with short timers for testing (dev mode accepts short ids, used by the simulation):
@@ -49,7 +49,10 @@ using "Play with computer" against computer players. Check UI changes on screen,
   the Well Cut slider; a Sideshow is asked of the next active player on the left.
 - Well Cut: a slider stopped within 1.5% of the middle queues the 4/3/2/1-card sequence for the **next** game;
   plus one compulsory Well Cut 10 minutes into each 20-minute period (skipped if the period already had one).
-- Tournament: 20-minute periods; after the time is up the current game (or Well Cut sequence) finishes, then
+- Well Cut 1-card game: the player on the dealer's left chooses Highest or Lowest card wins before the deal
+  (never a default; random after 45 s). Leaving: allowed any time; during a game it is pending and the seat is
+  released before the next game; a leaver who closed the app is played as packs by the server (`isAuto` in bots.ts).
+- Tournament: periods of 20 minutes by default (admin can lengthen, 20–120); after the time is up the current game (or Well Cut sequence) finishes, then
   everyone returns to the waiting room (Placecut) with all scores carried forward; admin adds or removes
   players and starts the next period; repeats until the admin calls it off (current game finishes first).
 - Admin actions are logged in the ledger; the admin cannot see cards, change the shuffle or edit balances.

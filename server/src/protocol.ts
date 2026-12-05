@@ -9,6 +9,10 @@ export type ClientMsg =
   | { t: 'start_game' }
   | { t: 'call_off' }
   | { t: 'timer'; on: boolean }
+  /** Admin: minutes in each period before Placecut (20–120). */
+  | { t: 'period'; minutes: number }
+  /** Well Cut 1-card game: the player on the dealer's left picks Lowest (true) or Highest (false) card wins. */
+  | { t: 'choose'; low: boolean }
   | { t: 'size'; size: number }
   /** The dealer's STOP on the Well Cut timing bar: the server time at the tap (from the phone's synced clock). */
   | { t: 'cut'; at: number }
@@ -24,6 +28,7 @@ export type ClientMsg =
   | { t: 'add_bot' }
   | { t: 'remove_bot'; seat: number }
   | { t: 'leave' }
+  | { t: 'leave_cancel' }
   | { t: 'report' }
   | { t: 'react'; to: number; kind: Throwable }
   | { t: 'chat'; text: string }

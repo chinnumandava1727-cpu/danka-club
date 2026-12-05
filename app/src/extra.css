@@ -206,3 +206,16 @@ button.chip-tag b{color:var(--ivory)}
 .settle-cta{width:100%; height:44px; margin-top:8px}
 .lrow .owe{font-size:11px; color:var(--seen); font-family:var(--body); margin-left:3px}
 .rm-bot.sure{width:auto; padding:0 10px; color:#fff; background:linear-gradient(135deg,#E5484D,#A32A2E); border-color:transparent; font-size:12px; font-weight:800}
+/* suits are drawn shapes sized by the font size of .cs / .cbig */
+.cf .suit{display:block; width:1em; height:1em; fill:currentColor}
+.confirm-body .row3{display:grid; grid-template-columns:1fr 1fr 1.3fr; gap:8px}
+.confirm-body .row3 .btn{padding:0 8px; font-size:14px}
+/* the final 1-card Well Cut game: the player on the dealer's left chooses which card wins */
+.choose-panel{position:absolute; left:50%; top:var(--cy, 50%); transform:translate(-50%,-50%); z-index:60; width:300px; padding:16px 14px 14px;
+  border-radius:20px; background:rgba(6,10,18,.94); border:1.5px solid var(--marigold); box-shadow:0 0 40px rgba(244,163,0,.35);
+  display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center}
+.choose-panel b{font:800 20px var(--display); color:var(--marigold)}
+.choose-panel span{font-size:13px; color:var(--muted)}
+.choose-row{display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%; margin-top:8px}
+.choose-row .btn{height:56px; font-size:15px; line-height:1.15; padding:0 6px}
+.wc-chip.low-chip{background:linear-gradient(135deg,#8DB6FF,#5B8BE0); color:#071226}

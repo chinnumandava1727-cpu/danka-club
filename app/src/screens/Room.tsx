@@ -178,6 +178,13 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
       switch (e.e) {
         case 'joined': if (!e.rejoined && e.seat !== you) { play('knock'); buzz(HAP.land); toast(`${e.name} joined the table`); } break;
         case 'left': toast(`${e.name} left the table`); break;
+        case 'leave_pending': toast(e.seat === you ? 'You leave when this game is over. Your seat is then released.' : `${e.name} leaves after this game`); break;
+        case 'leave_cancel': if (e.seat === you) toast('You are staying'); break;
+        case 'period_length': toast(`Placecut timer set to ${e.minutes} minutes`); play('tick'); break;
+        case 'onecard':
+          play('chime'); buzz(HAP.click);
+          showBanner({ kind: 'wellcut', title: e.low ? 'LOWEST CARD WINS' : 'HIGHEST CARD WINS', sub: `${e.seat === you ? 'You' : view?.players[e.seat]?.name ?? ''} ${e.auto ? '(picked at random, no choice in time)' : 'chose'} for this 1-card game` }, 2600);
+          break;
         case 'period': play('gong'); buzz(HAP.rise); showBanner({ kind: 'round', title: `${Math.max(1, Math.round((e.endsAt - Date.now()) / 60000))} minutes`, sub: `Period ${e.round} · Placecut when the clock runs out` }, 2200); break;
         case 'start': play('chime'); setSheet((s) => (s === 'result' ? null : s)); break;
         case 'game':
@@ -423,11 +430,21 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
         }} />
       <div className={`sheet${sheet === 'leave' ? ' on' : ''}`} role="dialog" aria-label="Leave table">
         <div className="grab" />
-        <h3>Step away?</h3>
+        <h3>{view.players[view.you]?.leaving ? 'You are leaving' : 'Leave the room?'}</h3>
         <div className="confirm-body">
-          <p>Your seat stays yours: open the room again with the same code to come back. Players can only leave the room for good at a settlement, after a game.
-            {view.timerOn ? ' The turn timer is on, so you pack if your turn times out.' : ' The table waits for you on your turn.'}</p>
-          <div className="row2"><button className="btn line" onClick={() => setSheet(null)}>Stay</button><button className="btn gold" onClick={() => onExit()}>Step away</button></div>
+          {view.players[view.you]?.leaving
+            ? <>
+              <p>You leave when this game is over and your seat is released automatically; your scores stay in the settlement. You can keep playing this hand, or close the app now: if it is your turn, you pack.</p>
+              <div className="row2"><button className="btn line" onClick={() => { send.send({ t: 'leave_cancel' }); setSheet(null); }}>Stay after all</button><button className="btn gold" onClick={() => onExit()}>Close the app now</button></div>
+            </>
+            : <>
+              <p>{view.isAdmin ? 'You are the admin: to finish, call off the tournament in Admin controls. You can step away and come back with the same room code.' : 'Leave for good: you finish this game (or pack), then your seat is released and your scores stay in the settlement. Or just step away and come back with the same room code.'}</p>
+              <div className={view.isAdmin ? 'row2' : 'row3'}>
+                <button className="btn line" onClick={() => setSheet(null)}>Stay</button>
+                <button className="btn line" onClick={() => onExit()}>Step away</button>
+                {!view.isAdmin && <button className="btn gold" disabled={!view.options.leave} onClick={() => { send.send({ t: 'leave' }); play('tap'); }}>Leave the room</button>}
+              </div>
+            </>}
         </div>
       </div>
       {adminSheet}
@@ -490,14 +507,14 @@ function Lobby({ view, code, client, toast, onExit, onSettings, onAdmin, onSettl
         })}
       </div>
       <p className="rule-note">{after
-        ? `The 20 minutes are up. Every score carries forward into the next Placecut: balances, bank loans, player loans and totals, until the admin calls off the tournament. New players can join now with ${view.rules.startingCoins} coins, and anyone can leave${isAdmin ? ' or be removed (×)' : ''}.`
-        : `Everyone starts with ${view.rules.startingCoins} coins. The admin deals game 1, then each winner deals. Every 20 minutes, after the game in progress, there is a Placecut: settlement, and players can join or leave.`}</p>
+        ? `The ${view.roundMinutes} minutes are up. Every score carries forward into the next Placecut: balances, bank loans, player loans and totals, until the admin calls off the tournament. New players can join now with ${view.rules.startingCoins} coins, and anyone can leave${isAdmin ? ' or be removed (×)' : ''}.`
+        : `Everyone starts with ${view.rules.startingCoins} coins. The admin deals game 1, then each winner deals. Every ${view.roundMinutes} minutes, after the game in progress, there is a Placecut: settlement, and players can join or leave.`}</p>
       {after && view.options.borrow && (
         <button className="btn line borrow-cta" onClick={() => { play('tap'); onBorrow(); }}><Icon name="bank" />{view.myRequest ? `Waiting for ${view.players[view.myRequest.to]?.name}…` : 'Borrow from a player'}</button>
       )}
       <div className="lobby-actions" style={{ gridTemplateColumns: !isAdmin && after ? '1fr 1fr' : '1fr' }}>
         {isAdmin
-          ? <button className="btn gold" disabled={!view.options.startGame} onClick={() => { client.send({ t: 'start_game' }); buzz(HAP.click); }}>{n < view.minPlayers ? `Waiting for players (${n}/${view.minPlayers})` : after ? `Start next 20 minutes with ${n}` : `Start 20 minutes with ${n}`}</button>
+          ? <button className="btn gold" disabled={!view.options.startGame} onClick={() => { client.send({ t: 'start_game' }); buzz(HAP.click); }}>{n < view.minPlayers ? `Waiting for players (${n}/${view.minPlayers})` : after ? `Start next ${view.roundMinutes} minutes with ${n}` : `Start ${view.roundMinutes} minutes with ${n}`}</button>
           : <>
             {after && <button className="btn line" disabled={!view.options.leave} onClick={() => client.send({ t: 'leave' })}>Leave the room</button>}
             <button className="btn gold" disabled>{me ? 'Waiting for the admin to start' : 'Joining…'}</button>
@@ -595,7 +612,7 @@ function Placecut({ view, exporting, onExport, onExit, onSettings, onAdmin, onLo
         )}
       </div>
       <p className="rule-note">{ended ? 'The tournament is over. Net = balance − 100 starting coins − bank loan − owed to players + owed by players. Coins have no cash value.'
-        : 'Placecut is only a break: nothing resets. Balances, loans and totals carry into the next 20 minutes. In the waiting room new players can join and anyone can leave.'}</p>
+        : 'Placecut is only a break: nothing resets. Balances, loans and totals carry into the next period. In the waiting room new players can join and anyone can leave.'}</p>
       <div className="lobby-actions" style={{ gridTemplateColumns: view.isAdmin ? '1fr 1.4fr' : '1fr' }}>
         {view.isAdmin && <button className="btn line" disabled={exporting} onClick={onExport}><Icon name="file" />{exporting ? 'Making PDF…' : 'Export PDF'}</button>}
         {ended
@@ -621,6 +638,14 @@ function AdminSheet({ open, view, client, exporting, onExport, onClose }: { open
         <div className="set-row">
           <span className="lbl"><b>Turn timer</b><small>{view.timerOn ? `On: ${view.rules.turnSeconds} s per turn; time out = pack. The dealer’s cut and deal are timed too.` : 'Off: the table waits for each player, like at home.'}</small></span>
           <button className="switch" role="switch" aria-checked={view.timerOn} aria-label="Turn timer" onClick={() => { client.send({ t: 'timer', on: !view.timerOn }); play('tick'); buzz(HAP.tick); }} />
+        </div>
+        <div className="set-row">
+          <span className="lbl"><b>Placecut timer</b><small>Each period runs {view.roundMinutes} minutes, then Placecut. 20 unless you change it.</small></span>
+          <span className="stepper">
+            <button aria-label="5 minutes less" disabled={view.roundMinutes <= 20} onClick={() => client.send({ t: 'period', minutes: Math.max(20, Math.ceil(view.roundMinutes / 5) * 5 - 5) })}>−</button>
+            <b className="num" style={{ alignSelf: 'center', minWidth: 30, textAlign: 'center' }}>{view.roundMinutes}</b>
+            <button aria-label="5 minutes more" disabled={view.roundMinutes >= 120} onClick={() => client.send({ t: 'period', minutes: Math.min(120, Math.floor(view.roundMinutes / 5) * 5 + 5) })}>+</button>
+          </span>
         </div>
         {between && (
           <div className="set-row">
@@ -698,6 +723,7 @@ function Table({ view, code, client, quality, dealing, dealRound, landed, frozen
   const status =
     view.phase === 'shuffling' ? 'Shuffling a fresh deck…'
     : view.phase === 'cutting' ? (o.cut ? `You cut for ${dealerName}. Tap STOP when the slider is on the gold line${dl !== null ? ` · ${dl}` : ''}.` : `${cutterName} is cutting for ${dealerName}. The gold line is a Well Cut.`)
+    : view.phase === 'dealing' && view.oneCard && view.oneCard.low === null ? (o.chooseOneCard ? 'Final 1-card game: you choose. Should the Highest or the Lowest card win?' : `${view.players[view.oneCard.chooser]?.name} is choosing: Highest or Lowest card wins`)
     : view.phase === 'dealing' ? (o.deal ? `Tap the deck to deal ${view.cardsEach} card${view.cardsEach === 1 ? '' : 's'} each${dl !== null ? ` · ${dl}` : ''}.` : `${dealerName} is dealing`)
     : view.phase === 'betting' ? (
       !me ? ''
@@ -735,6 +761,7 @@ function Table({ view, code, client, quality, dealing, dealRound, landed, frozen
           <div className="deal-prompt">{dealRound ? <span className="deal-round" key={dealRound.r}>{['1st', '2nd', '3rd', '4th'][dealRound.r - 1]} card · round {dealRound.r} of {dealRound.of}</span> : o.deal ? 'Tap to deal' : ''}</div>
           <div className="stake num">Blind {view.rules.blind} · Seen {view.rules.seen} · <span className="fp">{view.commit ? `#${view.commit.slice(0, 8)}` : '#········'}</span></div>
           {view.wellCut.next && <div className="wc-chip">WELL CUT NEXT GAME · 4 cards</div>}
+          {view.oneCard && view.oneCard.low !== null && <div className="wc-chip low-chip">1 CARD · {view.oneCard.low ? 'LOWEST' : 'HIGHEST'} WINS</div>}
           {view.wellCut.active && !view.wellCut.next && <div className="wc-chip">WELL CUT · {view.wellCut.game}/4 · {view.cardsEach} card{view.cardsEach === 1 ? '' : 's'}</div>}
           {view.callOff && <div className="mode-info">Last game: called off</div>}
           <span className="hand-no num"><span className={`clock${left > 0 && left < 120_000 ? ' low' : ''}`}><Icon name="clock" />{clock}</span> · Game {view.game}</span>
@@ -766,6 +793,16 @@ function Table({ view, code, client, quality, dealing, dealRound, landed, frozen
             {piles && s.put > 0 && <><span className="pile">{pileHTML(s.put)}</span><b className="num">{fmt(s.put)}</b></>}
           </div>); })}
         <div id="dealer-btn" style={{ left: dealerAt.x, top: dealerAt.y }}>D</div>
+        {o.chooseOneCard && (
+          <div className="choose-panel" role="dialog" aria-label="Choose the winning card">
+            <b>Final 1-card game</b>
+            <span>You decide which card wins</span>
+            <div className="choose-row">
+              <button className="btn gold" onClick={() => { client.send({ t: 'choose', low: false }); buzz(HAP.click); }}>Highest card wins</button>
+              <button className="btn gold" onClick={() => { client.send({ t: 'choose', low: true }); buzz(HAP.click); }}>Lowest card wins</button>
+            </div>
+          </div>
+        )}
         {(view.cutBar || frozen) && (
           <CutBarPanel bar={view.cutBar} frozen={frozen} isCutter={!!o.cut} cutterName={cutterName} dealerName={dealerName} serverNow={client.serverNow}
             onStop={() => { client.send({ t: 'cut', at: client.serverNow() }); }} />
@@ -813,6 +850,7 @@ function Table({ view, code, client, quality, dealing, dealRound, landed, frozen
 }
 
 function Tag({ s }: { s: PlayerView['players'][number] }) {
+  if (s.leaving) return <span className="tag out">Leaving</span>;
   if (s.status === 'eliminated') return <span className="tag out">Sitting out</span>;
   if (s.status === 'packed') return <span className="tag packed">Packed</span>;
   if (s.seen) return <span className="tag seen"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>Seen</span>;
