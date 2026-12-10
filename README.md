@@ -1,11 +1,15 @@
 # DANKA CLUB
 
-Private 7-player Danka card game. Coins have no cash value.
+Private card games for one friend group. Coins have no cash value. Games so far (picked on the home screen; more
+are added one at a time):
+
+1. **Danka**: the house game (2–10 players, coins). Rules below under "House rules".
+2. **Least Count**: lowest points wins (2–6 players, points tournament). Rules below under "Least Count".
 
 | Folder | What it is |
 | --- | --- |
-| `packages/engine` | The Danka rules engine: cards, cryptographic shuffle, hand ranking for 1–4 cards, Well Cut, betting, loans, bonuses, rounds, Placecut, ledger, fairness proof, and what each phone may see. Pure TypeScript, no I/O. |
-| `server` | Cloudflare Worker + one Durable Object per room. Holds the deck, turns, timers and coins; talks to the 7 phones over WebSockets. |
+| `packages/engine` | The rules engines. Danka: cards, cryptographic shuffle, hand ranking for 1–4 cards, Well Cut, betting, loans, bonuses, rounds, Placecut, ledger, fairness proof, and what each phone may see. Least Count: `src/leastcount.ts` (rules, scoring, tournament, views, computer players). Pure TypeScript, no I/O. |
+| `server` | Cloudflare Worker + one Durable Object per room (`Room` for Danka, `LcRoom` for Least Count). Holds the deck, turns, timers and scores; talks to the phones over WebSockets. |
 | `app` | The game client: React + Vite. Served as a web game from the same Cloudflare address; wrapped with Capacitor for Android next. |
 
 ## House rules
@@ -75,6 +79,43 @@ the state machine is `packages/engine/src/danka.ts`; hand comparisons are `packa
 Connection handling: 10 s heartbeat answered without waking the room, dead-connection detection, jittered reconnects,
 resent actions applied once (action ids), 1.5 s grace on timed turns, double-tap lock, screen kept awake, room resume after refresh.
 
+## Least Count (game 2)
+
+From the group's document "DANKA CLUB – LEAST COUNT, Complete Game Rules" plus Rc's answers (Dec 2026). The engine is
+`packages/engine/src/leastcount.ts` (`LC_RULES` holds every number); the room is `server/src/lcroom.ts`; the screens are
+`app/src/screens/LeastCount.tsx`. Nothing is shared with Danka's rules.
+
+- 2–6 players (friends and/or computer players). **7 cards each** from **one 52-card deck + 2 Jokers** (54 cards).
+  One card face up starts the open pile; the rest is the closed deck.
+- Values: Ace 1, 2–9 face value, 10/J/Q/K 10, **Joker 0**.
+- Dealing and play go **clockwise**. The admin deals round 1; the deal moves one seat clockwise every round (skipping
+  players who are out). The player after the dealer plays first.
+- A turn: drop one card, or several of the **same rank** (any suits); then pick **one** card: the closed deck or the
+  **top card of the open pile** (the card the previous player left; never your own drop).
+- **Match:** dropping card(s) of the same rank as the open card on top means **no pickup** that turn.
+- **Local rule 1:** dropping **exactly three** of a kind → the pickup is **compulsory from the closed deck**, even if
+  they match the open card. Four of a kind follows the normal rules.
+- **UNDER:** at the start of your turn, **before dropping**, only with **10 points or less**. All hands are revealed.
+- **Local rule 2:** the caller must be **strictly lower than every other player** (`callerScore < everyOtherPlayerScore`).
+  Success: caller 0, everyone else their hand total. Otherwise (someone lower, or **a tie**): caller **+40** (flat,
+  whatever the difference), the lowest other player(s) 0, the rest their hand totals. No 20 or 20+difference scoring.
+- **Tournament:** the admin picks the elimination limit before the start: 100, 200, 300 or 400 (default 200). Scores
+  carry over; reaching or passing the limit knocks a player out; the last player left wins.
+- Joining: only in the waiting room. A player who is out watches; a player who leaves is out for good (their score
+  stays on the scoreboard). Players already seated can always reconnect to their seat.
+
+Decisions made where the document is silent (tell Claude if the group plays these differently):
+- **Closed deck runs out:** the open pile except its top card is shuffled (crypto) into a new closed deck.
+- **Hand emptied** by matching drops: on your next turn your only move is UNDER (0 points).
+- **Everyone knocked out in the same round:** the lowest total wins (equal totals share the win).
+- **Admin calls it off:** the round being played is settled first; the lowest total among players still in wins.
+- **Someone leaves mid-round:** their cards go under the open pile and play carries on; if one player is left, they win.
+- **Turn timer** (admin switch, off by default, 30 s): when it runs out the server drops that player's highest card
+  and picks from the closed deck (from the closed deck after three of a kind too).
+- Fairness: each round's deck is fingerprinted (SHA-256 of `deck|salt`) at the deal and revealed after the round
+  ("Check this deal was fair" on the result screen). Mid-round reshuffles are crypto-random but not part of that proof.
+- Nothing from Danka (coins, Well Cut, Placecut) applies to Least Count.
+
 ## Run it
 
 ```bash
@@ -86,13 +127,18 @@ npm run dev              # local server + game on http://127.0.0.1:8787
 cd server && npx wrangler dev --port 8787 --ip 127.0.0.1 --var AUTH_MODE:dev --var DEV_ROUND_SECONDS:40 --var DEV_NEXT_GAME_SECONDS:1
 # add --var DEV_STARTING_COINS:8 --var DEV_MAX_LOAN:4 to exercise player loans quickly (dev mode only)
 node server/scripts/sim.mjs   # in another terminal
+# Least Count end to end (computer players sped up, dev mode only):
+cd server && npx wrangler dev --port 8787 --ip 127.0.0.1 --var AUTH_MODE:dev --var DEV_BOT_PACE:0.05
+node server/scripts/sim-lc.mjs   # must print ALL CHECKS PASSED
 ```
 
 ## Protocol (phone ↔ room)
 
-- `POST /api/rooms` `{ seats }` with `Authorization: Bearer <token>` → `{ code, joinUrl }`
-- `GET /api/rooms/:code` → can I join? (`room_not_found`, `invalid_code`, full, expired)
-- `GET /api/rooms/:code/ws?token=…` → WebSocket. Messages are typed in `server/src/protocol.ts`.
+- `POST /api/rooms` `{ game?, seats, bots? }` with `Authorization: Bearer <token>` → `{ code, game, joinUrl }`
+  (`game` is `danka` (default) or `leastcount`; a code belongs to one game only)
+- `GET /api/rooms/:code` → can I join, and which `game`? (`room_not_found`, `invalid_code`, full, expired)
+- `GET /api/rooms/:code/ws?token=…[&game=leastcount]` → WebSocket. Messages are typed in `server/src/protocol.ts`
+  (Least Count: `lc_act`, `lc_start`, `limit` in; `lc_state` out).
   Every `state` message is personal (`viewFor`) and carries `events` for animations.
 - `GET /j/:code` → the WhatsApp invite page (opens `dankaclub://join/CODE`).
 

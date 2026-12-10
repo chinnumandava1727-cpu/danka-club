@@ -1,12 +1,16 @@
 import { AuthError, authenticate, bearer } from './auth';
 import { generateRoomCode, isValidCode, normaliseCode } from './codes';
 import { invitePage } from './invite';
+import { LcRoom } from './lcroom';
+import type { GameKind } from './protocol';
 import { Room } from './room';
 
-export { Room };
+export { LcRoom, Room };
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
+  /** Least Count rooms: one Durable Object per room code, separate from Danka rooms. */
+  LC_ROOMS: DurableObjectNamespace<LcRoom>;
   ASSETS: Fetcher;
   AUTH_MODE: string;
   FIREBASE_PROJECT_ID: string;
@@ -15,6 +19,8 @@ export interface Env {
   DEV_NEXT_GAME_SECONDS?: string;
   DEV_STARTING_COINS?: string;
   DEV_MAX_LOAN?: string;
+  /** Least Count: computer players' pauses × this (e.g. 0.05), for the end-to-end check. */
+  DEV_BOT_PACE?: string;
 }
 
 const CORS = {
@@ -26,6 +32,17 @@ const CORS = {
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: CORS });
 const err = (code: string, message: string, status: number) => json({ error: code, message }, status);
 const roomStub = (env: Env, code: string) => env.ROOMS.get(env.ROOMS.idFromName(code));
+const lcStub = (env: Env, code: string) => env.LC_ROOMS.get(env.LC_ROOMS.idFromName(code));
+type Info = { exists: boolean; game?: GameKind } & Record<string, unknown>;
+const infoOf = async (stub: { fetch: (url: string) => Promise<Response> }): Promise<Info> => (await (await stub.fetch('https://room/info')).json()) as Info;
+
+/** Which game a code belongs to. Least Count rooms are looked up first (an unknown code costs Least Count nothing). */
+async function findRoom(env: Env, code: string): Promise<Info | null> {
+  const lc = await infoOf(lcStub(env, code));
+  if (lc.exists) return { ...lc, game: 'leastcount' };
+  const danka = await infoOf(roomStub(env, code));
+  return danka.exists ? { ...danka, game: 'danka' } : null;
+}
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -42,18 +59,30 @@ export default {
 
       if (parts[0] !== 'api') return env.ASSETS ? env.ASSETS.fetch(req) : new Response('DANKA CLUB room server', { headers: CORS });
 
-      // POST /api/rooms  { seats, bots }  → { code }   (bots = computer players to seat at once)
+      // POST /api/rooms  { game, seats, bots, limit }  → { code, game }   (bots = computer players to seat at once)
       if (parts[1] === 'rooms' && parts.length === 2 && req.method === 'POST') {
         const me = await authenticate(bearer(req), env);
-        const body = (await req.json().catch(() => ({}))) as { seats?: number; bots?: number };
+        const body = (await req.json().catch(() => ({}))) as { game?: string; seats?: number; bots?: number; limit?: number };
+        const game: GameKind = body.game === 'leastcount' ? 'leastcount' : 'danka';
         for (let attempt = 0; attempt < 5; attempt++) {
           const code = generateRoomCode();
+          if (game === 'leastcount') {
+            // a code is used by one game only
+            if ((await findRoom(env, code)) !== null) continue;
+            const res = await lcStub(env, code).fetch('https://room/init', {
+              method: 'POST',
+              body: JSON.stringify({ code, uid: me.uid, name: me.name, seats: Number(body.seats) || 6, bots: Math.max(0, Math.min(5, Math.floor(Number(body.bots) || 0))), limit: Number(body.limit) || undefined }),
+            });
+            if (res.status === 409) continue;
+            return json({ code, game, joinUrl: `${url.origin}/j/${code}` }, 201);
+          }
+          if ((await infoOf(lcStub(env, code))).exists) continue;
           const res = await roomStub(env, code).fetch('https://room/init', {
             method: 'POST',
             body: JSON.stringify({ code, uid: me.uid, name: me.name, seats: Number(body.seats) || 7, bots: Math.max(0, Math.min(9, Math.floor(Number(body.bots) || 0))) }),
           });
           if (res.status === 409) continue; // code already taken: try another
-          return json({ code, joinUrl: `${url.origin}/j/${code}` }, 201);
+          return json({ code, game, joinUrl: `${url.origin}/j/${code}` }, 201);
         }
         return err('code_unavailable', 'Could not create a room. Try again.', 503);
       }
@@ -61,21 +90,21 @@ export default {
       if (parts[1] === 'rooms' && parts[2]) {
         const code = normaliseCode(parts[2]);
         if (!isValidCode(code)) return err('invalid_code', "That code isn't valid. Codes are 6 characters and never use 0, O, 1, I or L.", 400);
-        const stub = roomStub(env, code);
 
-        // GET /api/rooms/:code → can I join?
+        // GET /api/rooms/:code → can I join? (and which game it is)
         if (parts.length === 3 && req.method === 'GET') {
-          const info = (await (await stub.fetch('https://room/info')).json()) as { exists: boolean };
-          return info.exists ? json(info) : err('room_not_found', 'No room with that code. Check the code and try again.', 404);
+          const info = await findRoom(env, code);
+          return info ? json(info) : err('room_not_found', 'No room with that code. Check the code and try again.', 404);
         }
 
-        // GET /api/rooms/:code/ws?token=… → WebSocket into the room
+        // GET /api/rooms/:code/ws?token=…&game=leastcount → WebSocket into the room (no game = Danka, as before)
         if (parts[3] === 'ws') {
           if (req.headers.get('Upgrade') !== 'websocket') return err('expected_websocket', 'Expected a WebSocket.', 426);
           const me = await authenticate(bearer(req), env);
           const headers = new Headers(req.headers);
           headers.set('x-uid', me.uid);
           headers.set('x-name', me.name);
+          const stub = url.searchParams.get('game') === 'leastcount' ? lcStub(env, code) : roomStub(env, code);
           return stub.fetch(new Request('https://room/ws', { headers }));
         }
       }

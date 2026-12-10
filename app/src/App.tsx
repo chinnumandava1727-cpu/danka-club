@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadMe, saveMe, tokenFor, type Me } from './lib/identity';
-import { createRoom, roomInfo } from './lib/net';
+import { createRoom, roomInfo, type GameKind } from './lib/net';
 import { ensureAudio, play } from './lib/sound';
 import { buzz, HAP } from './lib/haptics';
 import { applySettings } from './lib/settings';
 import { Room } from './screens/Room';
+import { LeastCountRoom } from './screens/LeastCount';
 import { SettingsSheet } from './screens/SettingsSheet';
 import { Icon } from './screens/Icon';
 
@@ -12,10 +13,21 @@ export type ToastFn = (text: string) => void;
 
 const ALPH = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
 
+/** The games in DANKA CLUB. More are added here one at a time. */
+export const GAMES: { id: GameKind; name: string; tag: string; min: number; max: number; rules: string[] }[] = [
+  { id: 'danka', name: 'Danka', tag: 'The house game', min: 2, max: 10,
+    rules: ['100 coins each · Blind 1 · Seen 2 · Bank loan up to 100', 'Well Cut → 4 games of 4, 3, 2, 1 cards · Placecut every 20 minutes'] },
+  { id: 'leastcount', name: 'Least Count', tag: 'Lowest points wins', min: 2, max: 6,
+    rules: ['7 cards · A=1 · 2–9 face value · 10/J/Q/K=10 · Joker 0', 'UNDER at 10 or less · wrong UNDER or a tie = 40 · three of a kind must pick from the deck'] },
+];
+const loadGame = (key: string): GameKind => { try { return localStorage.getItem(key) === 'leastcount' ? 'leastcount' : 'danka'; } catch { return 'danka'; } };
+
 export function App() {
   const [me, setMe] = useState<Me | null>(loadMe());
   const [screen, setScreen] = useState<'home' | 'join' | 'room'>('home');
   const [code, setCode] = useState<string | null>(null);
+  const [game, setGame] = useState<GameKind>('danka');
+  const [homeGame, setHomeGame] = useState<GameKind>(() => loadGame('danka-home-game'));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,15 +43,16 @@ export function App() {
   useEffect(() => {
     // Back into your seat after a refresh or the browser closing the tab.
     const saved = sessionOrLocal('danka-room');
-    if (loadMe() && saved && ALPH.test(saved) && !prefill.current) { setCode(saved); setScreen('room'); }
+    if (loadMe() && saved && ALPH.test(saved) && !prefill.current) { setGame(loadGame('danka-room-game')); setCode(saved); setScreen('room'); }
     applySettings();
     const unlock = () => ensureAudio();
     document.addEventListener('pointerdown', unlock, { once: true });
     if (prefill.current && loadMe()) setScreen('join');
   }, []);
 
-  const enterRoom = (c: string) => {
-    try { localStorage.setItem('danka-room', c); } catch { /* ignore */ }
+  const enterRoom = (c: string, g: GameKind) => {
+    try { localStorage.setItem('danka-room', c); localStorage.setItem('danka-room-game', g); } catch { /* ignore */ }
+    setGame(g);
     setCode(c);
     setScreen('room');
     history.replaceState(null, '', location.pathname);
@@ -48,9 +61,10 @@ export function App() {
   const onCreate = async (seats: number, bots = 0) => {
     if (!me || busy) return;
     play('tap'); buzz(HAP.click); setBusy(true);
-    try { localStorage.setItem(bots ? 'danka-bots' : 'danka-seats', String(bots || seats)); } catch { /* ignore */ }
+    const pre = homeGame === 'danka' ? 'danka' : 'lc';
+    try { localStorage.setItem(bots ? `${pre}-bots` : `${pre}-seats`, String(bots || seats)); } catch { /* ignore */ }
     try {
-      enterRoom(await createRoom(tokenFor(me), seats, bots));
+      enterRoom(await createRoom(tokenFor(me), seats, bots, homeGame), homeGame);
     } catch (e) {
       play('error'); buzz(HAP.error); showToast((e as Error).message);
     } finally {
@@ -62,7 +76,8 @@ export function App() {
     <div id="app">
       {!me && <NameScreen onDone={(name) => { const m = saveMe(name); setMe(m); if (prefill.current) setScreen('join'); }} />}
       {me && screen === 'home' && (
-        <Home me={me} busy={busy}
+        <Home me={me} busy={busy} game={homeGame}
+          onGame={(g) => { setHomeGame(g); play('tick'); buzz(HAP.tick); try { localStorage.setItem('danka-home-game', g); } catch { /* ignore */ } }}
           onCreate={onCreate}
           onJoin={() => { play('tap'); buzz(HAP.tick); setScreen('join'); }}
           onSettings={() => { play('tap'); setSettingsOpen(true); }}
@@ -71,8 +86,11 @@ export function App() {
       {me && screen === 'join' && (
         <Join prefill={prefill.current} onBack={() => { prefill.current = ''; setScreen('home'); }} onJoined={enterRoom} />
       )}
-      {me && screen === 'room' && code && (
-        <Room key={code} me={me} code={code} toast={showToast}
+      {me && screen === 'room' && code && (game === 'leastcount'
+        ? <LeastCountRoom key={code} me={me} code={code} toast={showToast}
+          onExit={(msg) => { try { localStorage.removeItem('danka-room'); } catch { /* ignore */ } if (msg) showToast(msg); setCode(null); setScreen('home'); }}
+          onSettings={() => setSettingsOpen(true)} />
+        : <Room key={code} me={me} code={code} toast={showToast}
           onExit={(msg) => { try { localStorage.removeItem('danka-room'); } catch { /* ignore */ } if (msg) showToast(msg); setCode(null); setScreen('home'); }}
           onSettings={() => setSettingsOpen(true)} />
       )}
@@ -106,11 +124,16 @@ function NameScreen({ onDone }: { onDone: (name: string) => void }) {
   );
 }
 
-function Home(p: { me: Me; busy: boolean; onCreate: (seats: number, bots?: number) => void; onJoin: () => void; onSettings: () => void; onRename: () => void }) {
+function Home(p: { me: Me; busy: boolean; game: GameKind; onGame: (g: GameKind) => void; onCreate: (seats: number, bots?: number) => void; onJoin: () => void; onSettings: () => void; onRename: () => void }) {
   const [sizeOpen, setSizeOpen] = useState(false);
   const [cpuOpen, setCpuOpen] = useState(false);
-  const last = Number(localStorage.getItem('danka-seats')) || 7;
-  const lastBots = Number(localStorage.getItem('danka-bots')) || 4;
+  const G = GAMES.find((g) => g.id === p.game)!;
+  const lc = p.game === 'leastcount';
+  const pre = lc ? 'lc' : 'danka';
+  const last = Math.min(G.max, Number(localStorage.getItem(`${pre}-seats`)) || (lc ? 4 : 7));
+  const lastBots = Math.min(G.max - 1, Number(localStorage.getItem(`${pre}-bots`)) || (lc ? 3 : 4));
+  const sizes = Array.from({ length: G.max - G.min + 1 }, (_, i) => G.min + i);
+  const botCounts = Array.from({ length: G.max - 1 }, (_, i) => i + 1);
   return (
     <section className="screen" id="home" aria-label="Home">
       <div className="home-top">
@@ -118,10 +141,17 @@ function Home(p: { me: Me; busy: boolean; onCreate: (seats: number, bots?: numbe
         <button className="icon-btn" aria-label="Settings" onClick={p.onSettings}><Icon name="gear" /></button>
       </div>
       <div className="logo"><Logo /><h1>DANKA CLUB</h1><p>Your table. Your people.</p></div>
+      <div className="game-pick" role="tablist" aria-label="Choose a game">
+        {GAMES.map((g) => (
+          <button key={g.id} role="tab" aria-selected={g.id === p.game} className={`gp${g.id === p.game ? ' on' : ''}`} onClick={() => p.onGame(g.id)}>
+            <b>{g.name}</b><span>{g.tag}</span>
+          </button>
+        ))}
+      </div>
       <div className="tiles">
         <button className="tile primary" onClick={() => { play('tap'); buzz(HAP.tick); setSizeOpen(true); }} disabled={p.busy}>
           <span className="t-ic"><Icon name="plus" /></span>
-          <span><b>{p.busy ? 'Creating…' : 'Create Room'}</b><span>You enter first, so you deal game 1</span></span>
+          <span><b>{p.busy ? 'Creating…' : `Create ${G.name} Room`}</b><span>{lc ? 'You are the admin: you pick the elimination limit' : 'You enter first, so you deal game 1'}</span></span>
         </button>
         <button className="tile ghost" onClick={p.onJoin}>
           <span className="t-ic"><Icon name="enter" /></span>
@@ -129,12 +159,11 @@ function Home(p: { me: Me; busy: boolean; onCreate: (seats: number, bots?: numbe
         </button>
         <button className="tile ghost cpu" onClick={() => { play('tap'); buzz(HAP.tick); setCpuOpen(true); }} disabled={p.busy}>
           <span className="t-ic"><Icon name="robot" /></span>
-          <span><b>Play with computer</b><span>No friends free? Play against computer players</span></span>
+          <span><b>Play with computer</b><span>{`No friends free? Play ${G.name} against computer players`}</span></span>
         </button>
         <div className="rules-card">
-          <b>House rules</b>
-          <span>100 coins each · Blind 1 · Seen 2 · Bank loan up to 100</span>
-          <span>Well Cut → 4 games of 4, 3, 2, 1 cards · Placecut every 20 minutes</span>
+          <b>{G.name} house rules</b>
+          {G.rules.map((r) => <span key={r}>{r}</span>)}
         </div>
       </div>
       <p className="fine">Coins have no cash value.</p>
@@ -143,9 +172,11 @@ function Home(p: { me: Me; busy: boolean; onCreate: (seats: number, bots?: numbe
         <div className="grab" />
         <h3>How many computer players?</h3>
         <div className="sheet-body">
-          <p className="note" style={{ margin: '0 0 12px' }}>They play by your house rules, pause like real players and bet by their cards. You are the admin: you start the games. Friends can still join with the room code at a Placecut.</p>
+          <p className="note" style={{ margin: '0 0 12px' }}>{lc
+            ? 'They play Least Count by your house rules and pause like real players. You are the admin: you choose the elimination limit and start each round.'
+            : 'They play by your house rules, pause like real players and bet by their cards. You are the admin: you start the games. Friends can still join with the room code at a Placecut.'}</p>
           <div className="size-grid">
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+            {botCounts.map((n) => (
               <button key={n} className={`size-btn${n === lastBots ? ' on' : ''}`} disabled={p.busy} onClick={() => { setCpuOpen(false); p.onCreate(n + 1, n); }}>
                 <b>{n}</b><span className="seats-dots">{Array.from({ length: n }, (_, i) => <i key={i} className="cpu" />)}</span><small>{n === 1 ? 'opponent' : 'opponents'}</small>
               </button>
@@ -157,9 +188,11 @@ function Home(p: { me: Me; busy: boolean; onCreate: (seats: number, bots?: numbe
         <div className="grab" />
         <h3>How many players?</h3>
         <div className="sheet-body">
-          <p className="note" style={{ margin: '0 0 12px' }}>The room holds this many seats. You can change it in the waiting room. Latecomers join at Placecut, every 20 minutes.</p>
+          <p className="note" style={{ margin: '0 0 12px' }}>{lc
+            ? 'The room holds this many seats (2 to 6). You can change it in the waiting room. Everyone joins before the tournament starts.'
+            : 'The room holds this many seats. You can change it in the waiting room. Latecomers join at Placecut, every 20 minutes.'}</p>
           <div className="size-grid">
-            {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+            {sizes.map((n) => (
               <button key={n} className={`size-btn${n === last ? ' on' : ''}`} disabled={p.busy} onClick={() => { setSizeOpen(false); p.onCreate(n); }}>
                 <b>{n}</b><span className="seats-dots">{Array.from({ length: n }, (_, i) => <i key={i} />)}</span><small>players</small>
               </button>
@@ -171,7 +204,7 @@ function Home(p: { me: Me; busy: boolean; onCreate: (seats: number, bots?: numbe
   );
 }
 
-function Join({ prefill, onBack, onJoined }: { prefill: string; onBack: () => void; onJoined: (code: string) => void }) {
+function Join({ prefill, onBack, onJoined }: { prefill: string; onBack: () => void; onJoined: (code: string, game: GameKind) => void }) {
   const [v, setV] = useState(prefill);
   const [err, setErr] = useState('');
   const [shake, setShake] = useState(0);
@@ -188,9 +221,10 @@ function Join({ prefill, onBack, onJoined }: { prefill: string; onBack: () => vo
     setBusy(false);
     if (!r.ok) return fail(r.message);
     if (r.info.expired) return fail('That room code has expired. Ask for a new one.');
+    const game: GameKind = r.info.game === 'leastcount' ? 'leastcount' : 'danka';
     // Full tables and running rounds are checked when you connect: players already seated can always come back.
     play('tap'); buzz(HAP.click);
-    onJoined(v);
+    onJoined(v, game);
   };
 
   return (

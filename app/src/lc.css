@@ -1,0 +1,176 @@
+/* ============ LEAST COUNT (game 2) ============
+   Uses the same upright casino frame as Danka (430 design px wide). Only what differs is here. */
+
+/* ---------- home: game switcher ---------- */
+.game-pick{display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:4px; border-radius:18px; background:var(--night-2); border:1px solid var(--line)}
+.gp{display:flex; flex-direction:column; align-items:center; gap:1px; padding:10px 6px; border-radius:14px; color:var(--muted); transition:background .2s, color .2s, transform .1s}
+.gp b{font-family:var(--display); font-size:19px; font-weight:800; line-height:1.1}
+.gp span{font-size:11.5px}
+.gp.on{background:linear-gradient(135deg,#F4A300,#C8963E); color:#1A1206; box-shadow:0 6px 18px rgba(244,163,0,.25)}
+.gp:active{transform:scale(.97)}
+
+/* ---------- cards in Least Count sizes ---------- */
+.lcc{position:relative; flex:none; width:60px; height:86px}
+.lcc .cf, .lcc .bk{position:absolute; inset:0; border-radius:8px}
+.lcc .cf{box-shadow:0 4px 10px rgba(0,0,0,.4)}
+.lcc.lg{width:62px; height:90px}
+.lcc.lg .cf .cr{font-size:20px; left:6px; top:4px} .lcc.lg .cf .cs{font-size:19px; left:5px; top:24px} .lcc.lg .cf .cbig{font-size:40px; right:5px; bottom:3px}
+.lcc.md{width:52px; height:74px}
+.lcc.md .cf .cr{font-size:18px; left:5px; top:3px} .lcc.md .cf .cs{font-size:16px; left:4px; top:21px} .lcc.md .cf .cbig{font-size:32px; right:4px; bottom:2px}
+.lcc.sm{width:40px; height:57px}
+.lcc.sm .cf{border-radius:6px} .lcc.sm .cf .cr{font-size:14px; left:4px; top:2px} .lcc.sm .cf .cs{font-size:12px; left:3px; top:16px} .lcc.sm .cf .cbig{font-size:24px; right:3px; bottom:2px}
+.lcc.xs{width:28px; height:40px}
+.lcc.xs .cf{border-radius:5px; box-shadow:0 2px 4px rgba(0,0,0,.35)} .lcc.xs .cf .cr{font-size:11.5px; left:3px; top:1px} .lcc.xs .cf .cs{display:none} .lcc.xs .cf .cbig{font-size:17px; right:2px; bottom:1px}
+.lcc .suit{width:1em; height:1em; fill:currentColor; display:block}
+.lcc.empty-slot{border-radius:8px; border:2px dashed rgba(255,214,120,.35)}
+/* the Joker: 0 points */
+.cf.jkr{background:linear-gradient(160deg,#FFFBF2,#F3E4C2); border:1px solid #D9B970; color:#6B2FA0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0}
+.cf.jkr .jk-star{font-size:1.9em; line-height:1; color:#F4A300; text-shadow:0 1px 0 #9C6E22}
+.cf.jkr .jk-word{font:800 .62em var(--display); letter-spacing:.12em}
+.cf.jkr .jk-zero{position:absolute; left:5px; top:3px; font:800 .9em var(--display); color:#6B2FA0}
+.lcc.lg .cf.jkr{font-size:20px} .lcc.md .cf.jkr{font-size:17px} .lcc.sm .cf.jkr{font-size:13px} .lcc.xs .cf.jkr{font-size:10px}
+.lcc.xs .cf.jkr .jk-word{display:none}
+
+/* ---------- the middle of the table: closed deck and open pile ---------- */
+#app.casino .lc-center{gap:7px; width:260px}
+.lc-piles{display:flex; align-items:flex-end; justify-content:center; gap:26px; margin-bottom:16px}
+#app.casino .lc-deck{position:relative; width:62px; height:90px; display:block}
+.lc-deck .dk{position:absolute; inset:0; border-radius:8px}
+.lc-deck .dk:nth-child(1){transform:translate(-3px,3px)} .lc-deck .dk:nth-child(2){transform:translate(-1.5px,1.5px)}
+.lc-deck small, .lc-open small{position:absolute; left:50%; bottom:-17px; transform:translateX(-50%); font:800 9.5px var(--display); letter-spacing:.16em; color:rgba(255,214,120,.75)}
+.pile-n{position:absolute; right:-9px; top:-9px; min-width:24px; height:24px; padding:0 5px; border-radius:12px; display:grid; place-items:center; font:800 12px var(--display); color:#1A1206; background:var(--brass-2); box-shadow:0 2px 6px rgba(0,0,0,.5); z-index:2}
+.lc-open{position:relative; width:62px; height:90px; display:block}
+.lc-open .under{position:absolute; inset:0; border-radius:8px; transform:translate(3px,3px) rotate(4deg); background:linear-gradient(180deg,#EDE3CF,#D9CCB0); box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.lc-deck.can, .lc-open.can{animation:lcglow 1.1s ease-in-out infinite}
+.lc-deck.can .dk:last-child{box-shadow:0 0 0 3px var(--marigold), 0 0 22px rgba(244,163,0,.7)}
+.lc-open.can .lcc .cf{box-shadow:0 0 0 3px var(--marigold), 0 0 22px rgba(244,163,0,.7)}
+.lc-open.locked{opacity:.45; filter:grayscale(.6)}
+.lc-deck[disabled], .lc-open[disabled]{cursor:default}
+@keyframes lcglow{50%{transform:translateY(-3px)}}
+.lc-pending{display:flex; align-items:center; gap:3px; padding:3px 8px 3px 4px; border-radius:10px; background:rgba(5,9,16,.55)}
+.lc-pending span{font-size:10.5px; font-weight:700; color:var(--brass-2); margin-left:4px}
+.lc-last{font-size:10.5px; color:rgba(245,239,227,.7); text-align:center; max-width:220px; line-height:1.3}
+
+/* seats: score instead of coins, and a card count */
+.lc .plate .co small{font-size:9.5px; color:var(--muted); font-family:var(--body)}
+.lc-count{position:absolute; top:-6px; right:10px; min-width:18px; height:18px; border-radius:9px; display:grid; place-items:center; padding:0 4px; font:800 10.5px var(--display); background:#26324A; color:var(--ivory); border:1px solid rgba(255,255,255,.2); z-index:4}
+#app.casino .seat .tag.out{top:-8px}
+/* opponents' cards: a small stack (the badge has the exact count), so the middle of the table stays clear */
+#app.casino .lc .seat .minis{height:24px; top:10px}
+#app.casino .lc .seat .mini{width:16px; height:23px; margin-left:-11px}
+#app.casino .lc .seat .mini:first-child{margin-left:0}
+#app.casino .lc .seat.sl .minis{left:60px} #app.casino .lc .seat.sr .minis{right:60px}
+.lc-link{color:var(--brass-2); font-weight:700; text-decoration:underline; padding:0 2px; font-size:inherit}
+
+/* ---------- you: name, totals, and your hand fanned out ---------- */
+#app.casino .lc-me{bottom:78px; height:156px}
+.lc-me-row{position:absolute; left:10px; right:10px; top:-6px; display:flex; align-items:center; gap:8px; z-index:2}
+.lc-me .av-wrap{width:40px; height:40px}
+.lc-me .av{width:34px; height:34px; font-size:12px; background:linear-gradient(135deg,#F4A300,#C8963E); border-width:2px}
+.lc-me .bubble{bottom:calc(100% + 2px)}
+.lc-me-info{display:flex; flex-direction:column; line-height:1.15}
+.lc-me-info b{font-size:12.5px; max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.lc-me-info span{font-size:11px; color:var(--muted)}
+.lc-points{margin-left:auto; display:flex; flex-direction:column; align-items:center; padding:3px 12px; border-radius:12px; background:rgba(5,9,16,.7); border:1px solid var(--line); line-height:1}
+.lc-points small{font-size:8.5px; letter-spacing:.14em; color:var(--muted); font-weight:800}
+.lc-points b{font:800 22px var(--display); color:var(--ivory)}
+.lc-points.low{border-color:var(--win); box-shadow:0 0 14px rgba(47,191,113,.35)} .lc-points.low b{color:#5BE39A}
+.lc-hand{position:absolute; left:0; right:0; bottom:2px; height:112px}
+.hc{position:absolute; left:50%; bottom:2px; margin-left:-31px; padding:0; border-radius:8px; transition:transform .22s cubic-bezier(.3,1.3,.5,1); transform-origin:50% 120%}
+.hc.hidden{visibility:hidden}
+.hc.sel .lcc .cf{box-shadow:0 0 0 3px var(--marigold), 0 10px 20px rgba(0,0,0,.55)}
+.hc.same .lcc .cf{box-shadow:0 0 0 2px rgba(244,163,0,.45), 0 4px 10px rgba(0,0,0,.4)}
+.hc .bk{border-radius:8px}
+.lc-me.packed .lc-hand{opacity:.45; filter:grayscale(.6)}
+.lc-out-note{position:absolute; left:50%; bottom:40px; transform:translateX(-50%); font:800 14px var(--display); color:var(--muted); white-space:nowrap}
+
+/* ---------- buttons ---------- */
+.ab.lc-under{flex:1}
+.ab.lc-under.ready{animation:lcpulse 1.2s ease-in-out infinite}
+@keyframes lcpulse{50%{box-shadow:0 0 0 4px rgba(47,191,113,.35), 0 0 24px rgba(47,191,113,.55)}}
+.ab.chaal.must{background:linear-gradient(135deg,#2FBF71,#1E8A50); color:#06190E; box-shadow:0 6px 18px rgba(47,191,113,.3)}
+.abtns.locked{opacity:.5; pointer-events:none}
+
+/* banners */
+.big-banner.lc-info{border-color:var(--brass)}
+.big-banner.lc-good{border-color:var(--win)}
+.big-banner.lc-bad{border-color:var(--alert)}
+
+/* ---------- waiting room ---------- */
+.lc-limit{display:flex; flex-direction:column; gap:8px; padding:12px 14px; border-radius:16px; background:var(--night-2); border:1px solid var(--line)}
+.lc-limit small{display:block; font-size:11.5px; color:var(--muted)}
+.lc-limit b{font-family:var(--display); font-size:17px}
+.lc-limit .seg button{font-family:var(--display); font-size:16px}
+.lc-limit .seg button[disabled]:not(.on){opacity:.45}
+
+/* ---------- reveal ---------- */
+.lc-result{max-height:90%}
+.lc-verdict{position:relative; margin:2px 18px 12px; padding:12px 14px; border-radius:18px; display:flex; flex-direction:column; gap:3px; border:1.5px solid}
+.lc-verdict b{font:800 28px/1 var(--display); letter-spacing:.06em}
+.lc-verdict span{font-size:13px; line-height:1.4; padding-right:70px}
+.lc-verdict.good{border-color:var(--win); background:rgba(47,191,113,.1)} .lc-verdict.good b{color:#5BE39A}
+.lc-verdict.bad{border-color:var(--alert); background:rgba(229,72,77,.1)} .lc-verdict.bad b{color:#FF8A8E}
+.lc-verdict .pen{position:absolute; right:14px; top:50%; transform:translateY(-50%); font:800 34px var(--display); font-style:normal; color:#FF8A8E}
+.lc-row{display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:16px; background:var(--night-3); border:1.5px solid var(--line); margin-bottom:8px}
+.lc-row.lowest{border-color:var(--win); background:rgba(47,191,113,.08)}
+.lc-row .lav{width:34px; height:34px; font-size:12px}
+.lc-row-main{flex:1; min-width:0; display:flex; flex-direction:column; gap:5px}
+.lc-row-top{display:flex; align-items:center; gap:5px; flex-wrap:wrap}
+.lc-row-top b{font-size:13.5px; max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.lc-row-cards{display:flex; gap:2px; flex-wrap:wrap}
+.lc-row-pts, .lc-row-score{display:flex; flex-direction:column; align-items:center; min-width:42px; line-height:1.05}
+.lc-row-pts small, .lc-row-score small{font-size:9.5px; color:var(--muted)}
+.lc-row-pts b, .lc-row-score b{font:800 20px var(--display)}
+.lc-row-score b{color:var(--brass-2)} .lc-row-score.zero b{color:#5BE39A} .lc-row-score.pen b{color:#FF8A8E}
+.badge.low{background:rgba(47,191,113,.2); color:#5BE39A}
+.badge.outb{background:rgba(229,72,77,.2); color:#FF8A8E}
+.lc-verify-btn{display:block; margin:6px auto 0; font-size:12px; color:var(--muted); text-decoration:underline; padding:6px}
+.lc-result .verify{margin:4px 0 10px}
+.lc-result .res-btns{padding:0}
+
+/* ---------- scoreboard ---------- */
+.lc-board{display:grid; gap:4px; font-size:13px; text-align:center; align-items:center}
+.lc-board .hd{display:grid; place-items:center; padding-bottom:4px}
+.lc-board .hd .lav{width:30px; height:30px; font-size:11px; font-style:normal}
+.lc-board .hd.dim{opacity:.45}
+.lc-board .rl{font-size:11.5px; color:var(--muted); font-weight:700; text-align:left}
+.lc-board > span:not(.hd):not(.rl):not(.ft){padding:5px 0; border-radius:8px; background:var(--night-3)}
+.lc-board .na{color:var(--muted); background:transparent !important}
+.lc-board .zero{color:#5BE39A}
+.lc-board .call.ok{background:rgba(244,163,0,.22) !important; color:var(--marigold); font-weight:800}
+.lc-board .call.bad{background:rgba(229,72,77,.22) !important; color:#FF8A8E; font-weight:800}
+.lc-board .ft{font:800 18px var(--display); padding-top:6px; border-top:1px solid var(--line)}
+.lc-board .ft:first-of-type{font-size:12px; color:var(--muted); text-align:left}
+.lc-board .ft.out{color:#FF8A8E}
+
+/* ---------- final standings ---------- */
+.lc-final{display:flex; flex-direction:column; align-items:center; gap:4px; padding:6px 0 4px; text-align:center}
+.lc-trophy svg{width:78px; height:78px; filter:drop-shadow(0 6px 18px rgba(244,163,0,.45))}
+.lc-final b{font:800 28px var(--display); color:var(--marigold); line-height:1.1}
+.lc-final span{font-size:13px; color:var(--muted)}
+.lrow.lc-win{border-color:var(--marigold); background:rgba(244,163,0,.08)}
+
+/* ---------- sheets ---------- */
+.lc-rules p{margin:0 0 10px; font-size:13.5px; line-height:1.5; color:var(--ivory)}
+.lc-rules p b{color:var(--brass-2)}
+.lc-rules p.local{padding:8px 10px; border-radius:12px; background:rgba(244,163,0,.08); border:1px solid rgba(244,163,0,.35)}
+.lc-rm-list{display:flex; flex-wrap:wrap; gap:8px}
+.lc-rm-list .btn{height:40px; font-size:13.5px}
+
+/* home on short phones (e.g. 360×640): everything fits, and it scrolls if it ever doesn't */
+#home{overflow-y:auto}
+@media (max-height:760px){
+  #home{gap:12px; padding-top:18px}
+  #home .logo{margin-top:0; gap:2px}
+  #home .logo svg{width:72px; height:56px}
+  #home .logo h1{font-size:30px}
+  #home .logo p{display:none}
+  #home .tiles{gap:9px}
+  #home .tile{padding:12px 14px; border-radius:18px}
+  #home .tile .t-ic{width:44px; height:44px}
+  #home .tile b{font-size:19px}
+  #home .tile span{font-size:12px}
+  #home .rules-card{padding:9px 12px; font-size:11.5px}
+  .gp{padding:7px 6px}
+  .gp b{font-size:17px}
+}

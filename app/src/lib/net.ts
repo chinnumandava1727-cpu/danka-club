@@ -1,25 +1,25 @@
-import type { Action } from '@danka/engine';
-import type { ClientMsg, ServerMsg, SessionReport } from '../../../server/src/protocol';
+import type { Action, LcAction } from '@danka/engine';
+import type { ClientMsg, GameKind, ServerMsg, SessionReport } from '../../../server/src/protocol';
 
-export type { ClientMsg, ServerMsg, SessionReport };
+export type { ClientMsg, GameKind, ServerMsg, SessionReport };
 export type Status = 'connecting' | 'open' | 'reconnecting' | 'rejected' | 'replaced' | 'left' | 'closed';
 
 /** The server lives on the same origin in the browser; the Android app sets VITE_SERVER_URL. */
 export const SERVER = (import.meta.env.VITE_SERVER_URL as string | undefined) ?? location.origin;
 
-/** Create a room; `bots` computer players are seated straight away ("Play with computer"). */
-export async function createRoom(token: string, seats: number, bots = 0): Promise<string> {
+/** Create a room for a game; `bots` computer players are seated straight away ("Play with computer"). */
+export async function createRoom(token: string, seats: number, bots = 0, game: GameKind = 'danka'): Promise<string> {
   const res = await fetch(`${SERVER}/api/rooms`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ seats, bots }),
+    body: JSON.stringify({ seats, bots, game }),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.message ?? 'Could not create a room.');
   return body.code;
 }
 
-export interface RoomInfo { exists: boolean; joinable?: boolean; round?: number; full?: boolean; seats?: number; tableSize?: number; closed?: boolean; expired?: boolean; phase?: string; players?: string[] }
+export interface RoomInfo { exists: boolean; game?: GameKind; joinable?: boolean; round?: number; full?: boolean; seats?: number; tableSize?: number; closed?: boolean; expired?: boolean; phase?: string; players?: string[] }
 
 export async function roomInfo(code: string): Promise<{ ok: true; info: RoomInfo } | { ok: false; message: string }> {
   try {
@@ -68,6 +68,7 @@ export class RoomClient {
     private onMsg: (m: ServerMsg) => void,
     private onStatus: (s: Status, detail?: { code: string; message: string }) => void,
     private onQuality: (q: Quality, rtt: number) => void = () => {},
+    private game: GameKind = 'danka',
   ) {
     this.open();
   }
@@ -76,7 +77,7 @@ export class RoomClient {
 
   private open() {
     clearTimeout(this.reconnectTimer);
-    const url = `${SERVER.replace(/^http/, 'ws')}/api/rooms/${this.code}/ws?token=${encodeURIComponent(this.token)}`;
+    const url = `${SERVER.replace(/^http/, 'ws')}/api/rooms/${this.code}/ws?token=${encodeURIComponent(this.token)}${this.game === 'danka' ? '' : `&game=${this.game}`}`;
     this.onStatus(this.retry ? 'reconnecting' : 'connecting');
     let ws: WebSocket;
     try { ws = new WebSocket(url); } catch { return this.scheduleReconnect(); }
@@ -107,7 +108,7 @@ export class RoomClient {
         return;
       }
       if (m.t === 'ack') { this.pending.delete(m.id); return; }
-      if (m.t === 'state') {
+      if (m.t === 'state' || m.t === 'lc_state') {
         if (m.seq <= this.lastSeq) return; // out of order or duplicate
         this.lastSeq = m.seq;
       }
@@ -178,6 +179,13 @@ export class RoomClient {
 
   act(action: Action) {
     const msg: ClientMsg = { t: 'act', id: uuid(), action };
+    this.pending.set(msg.id, msg);
+    this.raw(msg);
+  }
+
+  /** A Least Count move. Resent after a dropout; the server applies it once. */
+  lcAct(action: LcAction) {
+    const msg: ClientMsg = { t: 'lc_act', id: uuid(), action };
     this.pending.set(msg.id, msg);
     this.raw(msg);
   }

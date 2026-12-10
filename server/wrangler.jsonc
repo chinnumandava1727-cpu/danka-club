@@ -6,9 +6,16 @@
   "compatibility_flags": ["nodejs_compat"],
   // One Durable Object per room: it holds the deck, turns, timers and coins.
   "durable_objects": {
-    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+    "bindings": [
+      { "name": "ROOMS", "class_name": "Room" },
+      // Least Count rooms (game 2): their own Durable Object class
+      { "name": "LC_ROOMS", "class_name": "LcRoom" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room"] },
+    { "tag": "v2", "new_sqlite_classes": ["LcRoom"] }
+  ],
   // The web game (app/dist) is served from the same address. API and invite links run the Worker first.
   "assets": {
     "directory": "../app/dist",

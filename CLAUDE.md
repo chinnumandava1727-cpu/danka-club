@@ -1,7 +1,9 @@
 # DANKA CLUB: notes for Claude Code
 
-A private multiplayer recreation of one friend group's physical **Danka** card game (2–10 players, a room code,
-**virtual coins only**). Owner: Rc (solo founder, not a professional coder; wants direct, plain answers and
+A private multiplayer app of one friend group's card games, with a room code. Game 1 is their physical **Danka** card
+game (2–10 players, **virtual coins only**); game 2 is **Least Count** (2–6 players, points tournament). Rc adds more
+games one at a time: each game gets its own engine file, Durable Object class, screen, and an entry in `GAMES` in
+`app/src/App.tsx`. Owner: Rc (solo founder, not a professional coder; wants direct, plain answers and
 working, tested results, not code walkthroughs).
 
 - Live: https://danka-club.danka-club.workers.dev
@@ -16,7 +18,8 @@ working, tested results, not code walkthroughs).
 | Path | What |
 | --- | --- |
 | `packages/engine` | Pure TypeScript rules engine, no I/O. `src/danka.ts` state machine (games, Well Cut, betting, loans, Placecut, ledger, per-player views), `src/hands.ts` hand ranking (local rules), `src/rules.ts` every number (`DANKA_RULES`), `src/bots.ts` computer players. Tests in `test/` (vitest). |
-| `server` | Cloudflare Worker + one Durable Object per room (`src/room.ts`): WebSocket hibernation, alarms, SQLite `ledger` and `settlements_v2`. `src/protocol.ts` message types. `scripts/sim.mjs` 7-player end-to-end simulation. |
+| `packages/engine` (Least Count) | `src/leastcount.ts`: rules (`LC_RULES`), turns, scoring, tournament, `lcViewFor`, computer players. Tests in `test/leastcount.test.ts`. |
+| `server` | Cloudflare Worker + one Durable Object per room: `src/room.ts` (Danka: WebSocket hibernation, alarms, SQLite `ledger` and `settlements_v2`) and `src/lcroom.ts` (Least Count). `src/index.ts` routes a code to its game (Least Count rooms looked up first). `src/protocol.ts` message types. `scripts/sim.mjs` 7-player Danka simulation; `scripts/sim-lc.mjs` Least Count tournament check. |
 | `app` | React 18 + Vite web app, served by the Worker as static assets. `src/screens/Room.tsx` is the table, waiting room, Placecut and admin screens. `src/casino.css` is the upright "Classic Casino" table, laid out in a fixed 430px-wide frame (`src/lib/tableFrame.ts`) that is scaled to the phone. |
 
 ## Commands
@@ -29,10 +32,13 @@ npm run build        # builds app/dist (the Worker serves it)
 # local server with short timers for testing (dev mode accepts short ids, used by the simulation):
 cd server && npx wrangler dev --port 8787 --ip 127.0.0.1 --var AUTH_MODE:dev --var DEV_ROUND_SECONDS:40 --var DEV_NEXT_GAME_SECONDS:1
 node server/scripts/sim.mjs   # against the local server; must print ALL CHECKS PASSED
+# Least Count: restart the server with --var DEV_BOT_PACE:0.05, then
+node server/scripts/sim-lc.mjs   # must print ALL CHECKS PASSED
 ```
 
 Dev-only env vars (honoured only when `AUTH_MODE` is `dev`): `DEV_ROUND_SECONDS` (period length; the
-compulsory Well Cut comes at half of it), `DEV_NEXT_GAME_SECONDS`, `DEV_STARTING_COINS`, `DEV_MAX_LOAN`.
+compulsory Well Cut comes at half of it), `DEV_NEXT_GAME_SECONDS`, `DEV_STARTING_COINS`, `DEV_MAX_LOAN`,
+`DEV_BOT_PACE` (Least Count computer players' pauses × this).
 
 UI changes were checked with Playwright (Python, Chrome) on phone viewports (390×844 and 360×640),
 using "Play with computer" against computer players. Check UI changes on screen, not just with the type checker.
@@ -58,6 +64,16 @@ using "Play with computer" against computer players. Check UI changes on screen,
 - Admin actions are logged in the ledger; the admin cannot see cards, change the shuffle or edit balances.
 - Virtual coins only: no real money, no deposits or withdrawals, no payment details anywhere.
 
+## Least Count rules that must hold
+
+- Rules are in README "Least Count". Only TWO local changes from the reference: exactly three of a kind must pick from
+  the closed deck (even when matching the open card), and UNDER must be strictly lower than everyone (a tie = +40).
+  Do not add house rules that are not in their document; the README lists the decisions made where it was silent.
+- 7 cards, 52 + 2 Jokers; drop one card or a same-rank set; pick one card (closed deck or the open pile's top card
+  only); matching the open card's rank = no pickup; UNDER only before dropping, at 10 points or less.
+- Never send another player's cards before a declaration; closed-deck pickups are never announced.
+- Every card is always in exactly one place (tests and `sim-lc.mjs` check all 54).
+
 When the group sends a rule change: update the engine, update or add tests (many tests assume the turn order
 and the opening coin), update the README house rules, run all the checks, then push.
 
@@ -74,3 +90,4 @@ and the opening coin), update the README house rules, run all the checks, then p
   and the default talk mode.
 - Android app (Capacitor) and Google sign-in (`AUTH_MODE: firebase`): deferred.
 - Question for Rc: should a call-off wait for a queued Well Cut sequence to be played?
+- Least Count: confirm with the group the decisions listed in README (deck reshuffle, call-off, everyone out at once).

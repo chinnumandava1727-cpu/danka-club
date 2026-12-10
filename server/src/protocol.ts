@@ -1,4 +1,7 @@
-import type { Action, GameEvent, PlayerView, Tx, sessionReport } from '@danka/engine';
+import type { Action, GameEvent, LcAction, LcEvent, LcView, PlayerView, Tx, sessionReport } from '@danka/engine';
+
+/** The games a room can hold. Danka rooms predate this field, so a missing value means Danka. */
+export type GameKind = 'danka' | 'leastcount';
 
 /** Throwables from the spec (section 5.2 of the design doc). */
 export const THROWABLES = ['rose', 'chai', 'fire', 'tomato', 'clap'] as const;
@@ -32,13 +35,20 @@ export type ClientMsg =
   | { t: 'report' }
   | { t: 'react'; to: number; kind: Throwable }
   | { t: 'chat'; text: string }
-  | { t: 'ping'; c: number };
+  | { t: 'ping'; c: number }
+  /** Least Count: a move (declare UNDER, drop cards, pick a card). `id` makes a resend apply once. */
+  | { t: 'lc_act'; id: string; action: LcAction }
+  /** Least Count admin: start the tournament, or the next round after a reveal. */
+  | { t: 'lc_start' }
+  /** Least Count admin, before the start: the elimination limit (100/200/300/400). */
+  | { t: 'limit'; limit: number };
 
 export type SessionReport = ReturnType<typeof sessionReport> & { ledger: Tx[]; code: string };
 
 /** Messages the room sends to a phone. Every state message is personal: only that player's cards. */
 export type ServerMsg =
   | { t: 'state'; seq: number; code: string; view: PlayerView; events: GameEvent[] }
+  | { t: 'lc_state'; seq: number; code: string; view: LcView; events: LcEvent[] }
   | { t: 'report'; report: SessionReport }
   | { t: 'react'; from: number; to: number; kind: Throwable }
   | { t: 'chat'; from: number; text: string; at: number }
