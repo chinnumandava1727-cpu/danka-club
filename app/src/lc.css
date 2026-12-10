@@ -33,8 +33,8 @@
 
 /* ---------- the middle of the table: closed deck and open pile ---------- */
 #app.casino .lc-center{gap:7px; width:260px}
-.lc-piles{display:flex; align-items:flex-end; justify-content:center; gap:26px; margin-bottom:16px}
-#app.casino .lc-deck{position:relative; width:62px; height:90px; display:block}
+.lc-piles{display:flex; align-items:flex-end; justify-content:center; gap:26px; margin-bottom:54px}
+#app.casino #deck.lc-deck{position:relative; width:62px; height:90px; display:block}
 .lc-deck .dk{position:absolute; inset:0; border-radius:8px}
 .lc-deck .dk:nth-child(1){transform:translate(-3px,3px)} .lc-deck .dk:nth-child(2){transform:translate(-1.5px,1.5px)}
 .lc-deck small, .lc-open small{position:absolute; left:50%; bottom:-17px; transform:translateX(-50%); font:800 9.5px var(--display); letter-spacing:.16em; color:rgba(255,214,120,.75)}
@@ -174,3 +174,20 @@
   .gp{padding:7px 6px}
   .gp b{font-size:17px}
 }
+
+/* ---------- number joker: turned up sideways under the closed deck, all round ---------- */
+.lc-deck .dk{z-index:1}
+.lc-deck .pile-n{z-index:3}
+.lc-wild{position:absolute; left:11px; top:73px; width:40px; height:57px; transform:rotate(-90deg); z-index:0; pointer-events:none}
+.lc-wild .lcc .cf{box-shadow:0 0 0 2px var(--marigold), 0 4px 10px rgba(0,0,0,.5)}
+.lc-wild.ghost{visibility:hidden}
+.lc-deck small.lc-wild-label{bottom:-52px; white-space:nowrap; padding:2px 8px; border-radius:999px; background:rgba(5,9,16,.75); border:1px solid rgba(244,163,0,.55); color:var(--marigold); letter-spacing:.1em}
+.lc-wild-label b{font-size:11.5px; color:#FFF1C9}
+/* cards worth 0 this round: a gold "0" in the corner */
+.lcc.wild .cf{box-shadow:0 0 0 2px var(--marigold), 0 4px 10px rgba(0,0,0,.4)}
+.wild-0{position:absolute; right:-5px; top:-6px; z-index:3; min-width:18px; height:18px; border-radius:9px; display:grid; place-items:center; padding:0 4px;
+  font:800 11px var(--display); color:#1A1206; background:linear-gradient(135deg,#FFC64D,#F4A300); box-shadow:0 2px 5px rgba(0,0,0,.5)}
+.lcc.xs .wild-0{min-width:13px; height:13px; font-size:9px; right:-3px; top:-4px}
+.hc.sel .lcc.wild .cf{box-shadow:0 0 0 3px var(--marigold), 0 10px 20px rgba(0,0,0,.55)}
+.lc-res-joker{display:flex; align-items:center; gap:8px; margin:0 18px 10px; padding:6px 10px; border-radius:12px; background:rgba(244,163,0,.08); border:1px solid rgba(244,163,0,.35); font-size:12.5px}
+.lc-res-joker b{color:var(--marigold)}

@@ -88,6 +88,10 @@ From the group's document "DANKA CLUB – LEAST COUNT, Complete Game Rules" plus
 - 2–6 players (friends and/or computer players). **7 cards each** from **one 52-card deck + 2 Jokers** (54 cards).
   One card face up starts the open pile; the rest is the closed deck.
 - Values: Ace 1, 2–9 face value, 10/J/Q/K 10, **Joker 0**.
+- **Number joker:** after the deal, one card is turned face up and laid sideways **under the closed deck**, visible all
+  round. Every card of its rank (any suit) is worth **0 points** for that round (hand totals, the UNDER limit and scoring
+  all use it). It is never drawn or reshuffled. If a printed Joker is turned up, the **Aces** are the number joker.
+  Number-joker cards are only worth 0: they are not wildcards for dropping.
 - Dealing and play go **clockwise**. The admin deals round 1; the deal moves one seat clockwise every round (skipping
   players who are out). The player after the dealer plays first.
 - A turn: drop one card, or several of the **same rank** (any suits); then pick **one** card: the closed deck or the
@@ -105,7 +109,9 @@ From the group's document "DANKA CLUB – LEAST COUNT, Complete Game Rules" plus
   stays on the scoreboard). Players already seated can always reconnect to their seat.
 
 Decisions made where the document is silent (tell Claude if the group plays these differently):
-- **Closed deck runs out:** the open pile except its top card is shuffled (crypto) into a new closed deck.
+- **Closed deck runs out:** the open pile except its top card is shuffled (crypto) into a new closed deck (the number
+  joker stays under it).
+- **Number joker turned up as a printed Joker:** Aces are 0 that round (the usual Indian convention).
 - **Hand emptied** by matching drops: on your next turn your only move is UNDER (0 points).
 - **Everyone knocked out in the same round:** the lowest total wins (equal totals share the win).
 - **Admin calls it off:** the round being played is settled first; the lowest total among players still in wins.

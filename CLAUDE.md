@@ -26,7 +26,7 @@ working, tested results, not code walkthroughs).
 
 ```bash
 npm install
-npm test             # engine rules tests (90 at last count); must all pass
+npm test             # engine rules tests (136 at last count); must all pass
 npm run typecheck    # engine + server + app
 npm run build        # builds app/dist (the Worker serves it)
 # local server with short timers for testing (dev mode accepts short ids, used by the simulation):
@@ -69,10 +69,12 @@ using "Play with computer" against computer players. Check UI changes on screen,
 - Rules are in README "Least Count". Only TWO local changes from the reference: exactly three of a kind must pick from
   the closed deck (even when matching the open card), and UNDER must be strictly lower than everyone (a tie = +40).
   Do not add house rules that are not in their document; the README lists the decisions made where it was silent.
+- Number joker: one card turned up under the closed deck at the deal; its rank is 0 points that round (printed Joker
+  turned up → Aces). Use `lcValue(card, st.jokerRank)` / `handTotal(hand, st.jokerRank)` for every point calculation.
 - 7 cards, 52 + 2 Jokers; drop one card or a same-rank set; pick one card (closed deck or the open pile's top card
   only); matching the open card's rank = no pickup; UNDER only before dropping, at 10 points or less.
 - Never send another player's cards before a declaration; closed-deck pickups are never announced.
-- Every card is always in exactly one place (tests and `sim-lc.mjs` check all 54).
+- Every card is always in exactly one place (tests and `sim-lc.mjs` check all 54, the number joker included).
 
 When the group sends a rule change: update the engine, update or add tests (many tests assume the turn order
 and the opening coin), update the README house rules, run all the checks, then push.

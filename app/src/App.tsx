@@ -18,7 +18,7 @@ export const GAMES: { id: GameKind; name: string; tag: string; min: number; max:
   { id: 'danka', name: 'Danka', tag: 'The house game', min: 2, max: 10,
     rules: ['100 coins each · Blind 1 · Seen 2 · Bank loan up to 100', 'Well Cut → 4 games of 4, 3, 2, 1 cards · Placecut every 20 minutes'] },
   { id: 'leastcount', name: 'Least Count', tag: 'Lowest points wins', min: 2, max: 6,
-    rules: ['7 cards · A=1 · 2–9 face value · 10/J/Q/K=10 · Joker 0', 'UNDER at 10 or less · wrong UNDER or a tie = 40 · three of a kind must pick from the deck'] },
+    rules: ['7 cards · A=1 · 2–9 face value · 10/J/Q/K=10 · Joker 0 · number joker under the deck = 0', 'UNDER at 10 or less · wrong UNDER or a tie = 40 · three of a kind must pick from the deck'] },
 ];
 const loadGame = (key: string): GameKind => { try { return localStorage.getItem(key) === 'leastcount' ? 'leastcount' : 'danka'; } catch { return 'danka'; } };
 

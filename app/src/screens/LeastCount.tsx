@@ -23,22 +23,28 @@ const isJoker = (c: string) => c[0] === 'X';
 const rankOf = (c: string) => (isJoker(c) ? 'X' : c.slice(0, -1));
 const ORDER: Record<string, number> = { X: 0, A: 1, T: 10, J: 11, Q: 12, K: 13 };
 const rankNo = (c: string) => ORDER[rankOf(c)] ?? Number(rankOf(c));
-const pts = (c: string) => (isJoker(c) ? 0 : rankOf(c) === 'A' ? 1 : 'TJQK'.includes(rankOf(c)) ? 10 : Number(rankOf(c)));
+/** A card's points this round: printed Jokers and the number joker's rank are 0. */
+const pts = (c: string, jr: string | null = null) => (isJoker(c) || (jr !== null && rankOf(c) === jr) ? 0 : rankOf(c) === 'A' ? 1 : 'TJQK'.includes(rankOf(c)) ? 10 : Number(rankOf(c)));
+const rankLabel = (r: string) => (r === 'T' ? '10' : r);
 const RANK_WORD: Record<string, [string, string]> = {
   X: ['Joker', 'Jokers'], A: ['Ace', 'Aces'], T: ['10', '10s'], J: ['Jack', 'Jacks'], Q: ['Queen', 'Queens'], K: ['King', 'Kings'],
 };
 const rankWord = (r: string, n: number) => (RANK_WORD[r] ? RANK_WORD[r][n === 1 ? 0 : 1] : n === 1 ? r : `${r}s`);
 const SUIT_CH = ['♠', '♥', '♦', '♣'];
 const short = (c: string) => (isJoker(c) ? 'Joker' : `${rankOf(c) === 'T' ? '10' : rankOf(c)}${SUIT_CH['shdc'.indexOf(c.slice(-1))]}`);
-/** Sorted so equal ranks sit together (easy to drop a pair): Jokers, Aces, 2 … K. */
-const sortHand = (h: string[]) => h.slice().sort((a, b) => rankNo(a) - rankNo(b) || a.localeCompare(b));
+/** Sorted so equal ranks sit together (easy to drop a pair): Jokers and number jokers first, then Aces, 2 … K. */
+const sortHand = (h: string[], jr: string | null = null) => {
+  const key = (c: string) => (jr !== null && rankOf(c) === jr ? -1 : rankNo(c));
+  return h.slice().sort((a, b) => key(a) - key(b) || a.localeCompare(b));
+};
 
-function LcCard({ code, size = 'md', className = '' }: { code: string; size?: 'xs' | 'sm' | 'md' | 'lg'; className?: string }) {
+function LcCard({ code, size = 'md', className = '', wild = false }: { code: string; size?: 'xs' | 'sm' | 'md' | 'lg'; className?: string; wild?: boolean }) {
   return (
-    <div className={`lcc ${size} ${className}`}>
+    <div className={`lcc ${size} ${className}${wild ? ' wild' : ''}`}>
       {isJoker(code)
         ? <div className="cf jkr" aria-label="Joker"><span className="jk-star">★</span><span className="jk-word">JOKER</span><span className="jk-zero">0</span></div>
         : <CardFace code={code} />}
+      {wild && <span className="wild-0" aria-label="number joker, 0 points">0</span>}
     </div>
   );
 }
@@ -160,7 +166,7 @@ export function LeastCountRoom({ me, code, toast, onExit, onSettings }: { me: Me
         case 'round':
           setSheet((s) => (s === 'result' ? null : s));
           play('gong'); buzz(HAP.rise);
-          showBanner({ kind: 'info', title: `ROUND ${e.round}`, sub: `${name(e.dealer)} ${e.dealer === you ? 'deal' : 'deals'} · ${v.rules.cardsEach} cards each` }, 1800);
+          showBanner({ kind: 'info', title: `ROUND ${e.round}`, sub: `${name(e.dealer)} ${e.dealer === you ? 'deal' : 'deals'} · ${v.rules.cardsEach} cards each · then the joker is turned up` }, 1800);
           break;
         case 'deal': {
           setDealing(true); setLanded(0);
@@ -181,8 +187,16 @@ export function LeastCountRoom({ me, code, toast, onExit, onSettings }: { me: Me
             t += gap;
           }
           setTimeout(() => {
-            fly('', faceHTML(e.open), centerOf(deckEl()), centerOf(openEl()), 300, { arc: 20 }).then(() => play('land'));
+            fly('', faceHTML(e.joker), centerOf(deckEl()), centerOf(document.getElementById('lc-wild')), 300, { arc: 16, spin: -90 }).then(() => play('land'));
           }, t);
+          setTimeout(() => {
+            fly('', faceHTML(e.open), centerOf(deckEl()), centerOf(openEl()), 300, { arc: 20 }).then(() => play('land'));
+          }, t + 260);
+          setTimeout(() => {
+            play('chime');
+            showBanner({ kind: 'good', title: `JOKER: ${rankLabel(e.jokerRank)}`, sub: isJoker(e.joker) ? 'A printed Joker was turned up, so every Ace is 0 points this round' : `Every ${rankWord(e.jokerRank, 1)} is 0 points this round` }, 2200);
+          }, t + 600);
+          t += 260;
           setTimeout(() => { setDealing(false); }, t + 320);
           dealEnds = t + 320;
           break;
@@ -311,7 +325,8 @@ function Table({ view, code, client, quality, dealing, landed, onSheet, onSettin
   const meP = view.players[you];
   const o = view.options;
   const myTurn = view.phase === 'playing' && view.turn === you;
-  const hand = useMemo(() => sortHand(view.hand), [view.hand]);
+  const jr = view.jokerRank ?? null;
+  const hand = useMemo(() => sortHand(view.hand, jr), [view.hand, jr]);
   const [sel, setSel] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   // a fresh state clears the tap lock; a changed hand or a new step clears the selection
@@ -333,7 +348,7 @@ function Table({ view, code, client, quality, dealing, landed, onSheet, onSettin
   const dropHint = !sel.length ? 'tap your cards'
     : willTriple ? 'three of a kind: must pick from deck'
     : willMatch ? 'matches the open card: no pickup!'
-    : `${sel.length} × ${rankWord(selRank!, 1)} · −${sel.reduce((a, c) => a + pts(c), 0)} pts`;
+    : `${sel.length} × ${rankWord(selRank!, 1)} · −${sel.reduce((a, c) => a + pts(c, jr), 0)} pts`;
 
   const seatPos = (i: number) => posFor((i - you + n) % n, n, H);
   const dealerAt = (() => {
@@ -380,20 +395,22 @@ function Table({ view, code, client, quality, dealing, landed, onSheet, onSettin
           <div className="lc-piles">
             <button id="deck" className={`lc-deck${pickClosed ? ' can' : ''}`} aria-label={pickClosed ? 'Pick from the closed deck' : `Closed deck, ${view.closedCount} cards`}
               disabled={!pickClosed || busy} onClick={() => act({ type: 'pick', from: 'closed' })}>
+              {view.jokerCard && !dealing && <span id="lc-wild" className="lc-wild" aria-hidden="true"><LcCard code={view.jokerCard} size="sm" /></span>}
+              {dealing && <span id="lc-wild" className="lc-wild ghost" aria-hidden="true" />}
               <div className="dk back" /><div className="dk back" /><div className="dk back" />
               <span className="pile-n num">{view.closedCount}</span>
-              <small>DECK</small>
+              <small className="lc-wild-label">{view.jokerRank && !dealing ? <>JOKER <b>{rankLabel(view.jokerRank)}</b> = 0</> : 'DECK'}</small>
             </button>
             <button id="open-pile" className={`lc-open${pickOpen ? ' can' : ''}${view.mustClosed && myTurn ? ' locked' : ''}`} aria-label={view.openTop ? `Open card ${short(view.openTop)}${pickOpen ? ', tap to take it' : ''}` : 'Open pile'}
               disabled={!pickOpen || busy} onClick={() => act({ type: 'pick', from: 'open' })}>
               {view.openCount > 1 && <div className="under back-ivory" />}
-              {view.openTop && !dealing ? <LcCard code={view.openTop} size="lg" /> : <div className="lcc lg empty-slot" />}
+              {view.openTop && !dealing ? <LcCard code={view.openTop} size="lg" wild={!!jr && rankOf(view.openTop) === jr} /> : <div className="lcc lg empty-slot" />}
               <small>OPEN</small>
             </button>
           </div>
           {view.pending.length > 0 && (
             <div id="lc-pending" className="lc-pending" aria-label="Cards just dropped">
-              {view.pending.map((c) => <LcCard key={c} code={c} size="xs" />)}
+              {view.pending.map((c) => <LcCard key={c} code={c} size="xs" wild={!!jr && rankOf(c) === jr} />)}
               <span>dropped</span>
             </div>
           )}
@@ -448,8 +465,8 @@ function Table({ view, code, client, quality, dealing, landed, onSheet, onSettin
             return (
               <button key={c} className={`hc${on ? ' sel' : ''}${shown ? '' : ' hidden'}${selRank && rankOf(c) === selRank && !on ? ' same' : ''}`}
                 style={{ transform: `translateX(${x}px) translateY(${on ? -22 : Math.abs(k - mid) * 2.5}px) rotate(${rot}deg)`, zIndex: k + 1 }}
-                aria-pressed={on} aria-label={`${short(c)}, ${pts(c)} point${pts(c) === 1 ? '' : 's'}`} onClick={() => tapCard(c)}>
-                {dealing ? <div className="lcc lg"><div className="bk back" /></div> : <LcCard code={c} size="lg" />}
+                aria-pressed={on} aria-label={`${short(c)}, ${pts(c, jr)} point${pts(c, jr) === 1 ? '' : 's'}`} onClick={() => tapCard(c)}>
+                {dealing ? <div className="lcc lg"><div className="bk back" /></div> : <LcCard code={c} size="lg" wild={!!jr && rankOf(c) === jr} />}
               </button>
             );
           })}
@@ -468,7 +485,7 @@ function Table({ view, code, client, quality, dealing, landed, onSheet, onSettin
           <div className="abtns">
             <button className="ab raise" disabled={!pickClosed || busy} onClick={() => act({ type: 'pick', from: 'closed' })}>Closed deck<small className="num">{view.closedCount} cards</small></button>
             <button className="ab chaal" disabled={!pickOpen || busy} onClick={() => act({ type: 'pick', from: 'open' })}>
-              Open card<small>{view.mustClosed ? 'not after three of a kind' : view.openTop ? `${short(view.openTop)} · ${pts(view.openTop)} pt${pts(view.openTop) === 1 ? '' : 's'}` : ''}</small></button>
+              Open card<small>{view.mustClosed ? 'not after three of a kind' : view.openTop ? `${short(view.openTop)} · ${pts(view.openTop, jr)} pt${pts(view.openTop, jr) === 1 ? '' : 's'}` : ''}</small></button>
           </div>
         ) : (
           <div className={`abtns${dealing ? ' locked' : ''}`}>
@@ -540,7 +557,7 @@ function Lobby({ view, code, client, toast, onExit, onSheet, onSettings }: { vie
           );
         })}
       </div>
-      <p className="rule-note">7 cards each · UNDER at {view.rules.declareMax} or less · wrong UNDER or a tie = {view.rules.wrongPenalty} · reach {view.limit} and you are out · last player standing wins. <button className="lc-link" onClick={() => { play('tap'); onSheet('rules'); }}>How to play</button></p>
+      <p className="rule-note">7 cards each · a number joker under the deck makes its rank 0 · UNDER at {view.rules.declareMax} or less · wrong UNDER or a tie = {view.rules.wrongPenalty} · reach {view.limit} and you are out · last player standing wins. <button className="lc-link" onClick={() => { play('tap'); onSheet('rules'); }}>How to play</button></p>
       <div className="lobby-actions" style={{ gridTemplateColumns: '1fr' }}>
         {isAdmin
           ? <button className="btn gold" disabled={!view.options.start} onClick={() => { client.send({ t: 'lc_start' }); buzz(HAP.click); }}>{n < view.rules.minPlayers ? `Waiting for players (${n}/${view.rules.minPlayers})` : `Start tournament with ${n} · limit ${view.limit}`}</button>
@@ -591,6 +608,9 @@ function ResultSheet({ open, view, client, onScores, onClose }: { open: boolean;
             : `${rows.filter((h) => h.lowest).map((h) => (h.seat === you ? 'you' : view.players[h.seat]?.name)).join(' & ')} had fewer points (${r.lowestPoints}). ${callerName} ${r.caller === you ? 'get' : 'gets'} +${view.rules.wrongPenalty}`}</span>
         {!r.success && <em className="pen num">+{view.rules.wrongPenalty}</em>}
       </div>
+      {r.jokerCard && r.jokerRank && (
+        <div className="lc-res-joker"><LcCard code={r.jokerCard} size="xs" /><span>Joker this round: every <b>{rankWord(r.jokerRank, 1)}</b> counted 0</span></div>
+      )}
       <div className="sheet-body">
         {rows.map((h) => {
           const p = view.players[h.seat];
@@ -602,7 +622,7 @@ function ResultSheet({ open, view, client, onScores, onClose }: { open: boolean;
                   {h.seat === r.caller && <span className="badge deal">Called UNDER</span>}
                   {h.lowest && <span className="badge low">Lowest</span>}
                   {r.out.includes(h.seat) && <span className="badge outb">Out</span>}</div>
-                <div className="lc-row-cards">{sortHand(h.cards).map((c) => <LcCard key={c} code={c} size="xs" />)}{!h.cards.length && <span className="fine">no cards</span>}</div>
+                <div className="lc-row-cards">{sortHand(h.cards, r.jokerRank).map((c) => <LcCard key={c} code={c} size="xs" wild={!!r.jokerRank && rankOf(c) === r.jokerRank} />)}{!h.cards.length && <span className="fine">no cards</span>}</div>
               </div>
               <div className="lc-row-pts"><small>points</small><b className="num">{h.points}</b></div>
               <div className={`lc-row-score${h.score === 0 ? ' zero' : h.seat === r.caller && !r.success ? ' pen' : ''}`}><small>score</small><b className="num">+{h.score}</b><small className="num">= {p?.total}</small></div>
@@ -711,6 +731,7 @@ function RulesSheet({ open, view, onClose }: { open: boolean; view: LcView; onCl
       <div className="sheet-body lc-rules">
         <p><b>Goal:</b> keep the lowest points in your hand.</p>
         <p><b>Cards:</b> Ace 1 · 2–9 face value · 10, J, Q, K 10 · Joker 0. One deck plus 2 Jokers; {r.cardsEach} cards each.</p>
+        <p><b>Number joker:</b> after the deal one card is turned face up under the closed deck and stays there all round. Every card of that rank is worth 0 points that round. If a printed Joker is turned up, the Aces are 0.</p>
         <p><b>Your turn:</b> drop one card, or several of the same rank (any suits). Then pick one card: the closed deck, or the open card on top.</p>
         <p><b>Match:</b> drop the same rank as the open card on top and you don’t pick up that turn.</p>
         <p className="local"><b>Local rule 1:</b> drop exactly three of a kind and you must pick from the closed deck, even if they match the open card.</p>

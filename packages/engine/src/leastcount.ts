@@ -5,6 +5,8 @@
  * - 2–6 players, 7 cards each, one 52-card deck + 2 Jokers (54 cards). A = 1, 2–9 face value, 10/J/Q/K = 10, Joker = 0.
  * - A turn: drop one card or several of the same rank (any suits), then pick ONE card: the closed deck or the TOP card
  *   of the open pile (the card the previous player left on top; never your own drop).
+ * - Number joker: at the start of every round one card is turned face up under the closed deck; every card of its rank
+ *   is worth 0 points for that round (a printed Joker turned up makes the Aces the number joker).
  * - Dropping card(s) of the same rank as the open card on top: no pickup that turn.
  * - LOCAL RULE 1: dropping EXACTLY three of a kind always picks from the closed deck, even if they match the open card.
  * - UNDER: declared at the start of your turn, before you drop, only with 10 points or less.
@@ -30,7 +32,13 @@ export function lcPoints(c: string): number {
   const r = lcRank(c);
   return POINTS[r] ?? Number(r);
 }
-export const handTotal = (hand: readonly string[]): number => hand.reduce((a, c) => a + lcPoints(c), 0);
+/** The rank that is this round's number joker when `card` is turned up under the deck (a printed Joker → Aces). */
+export const jokerRankOf = (card: string | null): string | null => (card === null ? null : isJoker(card) ? 'A' : lcRank(card));
+/** A card's value this round: printed Jokers and every card of the number joker's rank are 0. */
+export function lcValue(c: string, jokerRank: string | null): number {
+  return jokerRank !== null && lcRank(c) === jokerRank ? 0 : lcPoints(c);
+}
+export const handTotal = (hand: readonly string[], jokerRank: string | null = null): number => hand.reduce((a, c) => a + lcValue(c, jokerRank), 0);
 /** A fresh 54-card deck: the 52 cards plus two Jokers. */
 export function lcDeck(): string[] {
   return [...freshDeck().map(cardCode), ...JOKERS];
@@ -109,6 +117,9 @@ export interface LcResult {
   hands: LcHandResult[];
   /** Seats knocked out by this round. */
   out: number[];
+  /** That round's number joker (the card under the deck) and the rank it made worth 0. */
+  jokerCard: string | null;
+  jokerRank: string | null;
   /** Fairness proof: the deck as dealt and the salt, matching the fingerprint published at the deal. */
   commit: string;
   deck: string;
@@ -146,6 +157,9 @@ export interface LcState {
   closed: string[];
   /** Open discard pile (top = last). */
   open: string[];
+  /** This round's number joker: the card turned face up under the closed deck, and the rank it makes worth 0. */
+  jokerCard: string | null;
+  jokerRank: string | null;
   players: LcPlayer[];
   timerOn: boolean;
   deadline: { kind: 'turn'; at: number } | null;
@@ -171,7 +185,7 @@ export type LcEvent =
   | { e: 'timer'; on: boolean }
   | { e: 'call_off' }
   | { e: 'round'; round: number; dealer: number }
-  | { e: 'deal'; order: number[]; cardsEach: number; open: string }
+  | { e: 'deal'; order: number[]; cardsEach: number; open: string; joker: string; jokerRank: string }
   | { e: 'discard'; seat: number; cards: string[]; matched: boolean; triple: boolean; auto: boolean }
   | { e: 'pick'; seat: number; from: 'closed' | 'open'; card: string | null; auto: boolean }
   | { e: 'reshuffle'; count: number }
@@ -222,7 +236,7 @@ export function lcCreate(o: { rules?: LcRules; admin: { uid: string; name: strin
   const st: LcState = {
     v: 1, kind: 'leastcount', rules, adminUid: o.admin.uid, createdAt: o.now, tableSize: size, limit,
     phase: 'lobby', round: 0, dealer: 0, turn: -1, step: null, pending: [], mustClosed: false,
-    closed: [], open: [], players: [], timerOn: false, deadline: null, turnAt: o.now, callOff: false,
+    closed: [], open: [], jokerCard: null, jokerRank: null, players: [], timerOn: false, deadline: null, turnAt: o.now, callOff: false,
     commit: null, deckStr: '', salt: '', last: null, result: null, history: [], winners: null, reshuffles: 0,
   };
   lcJoin(st, o.admin.uid, o.admin.name, o.now);
@@ -393,10 +407,13 @@ export function lcStartRound(st: LcState, uid: string, deck: string[], salt: str
   // deal from the top of the shuffled deck (index 0 first), one card per player per pass
   let k = 0;
   for (let r = 0; r < st.rules.cardsEach; r++) for (const s of order) st.players[s].hand.push(d[k++]);
+  // the number joker: turned face up and laid under the closed deck for the whole round
+  st.jokerCard = d[k++];
+  st.jokerRank = jokerRankOf(st.jokerCard);
   st.open = [d[k++]];
   st.closed = d.slice(k).reverse(); // top of the closed deck = last element
   ev.push({ e: 'round', round: st.round, dealer: st.dealer });
-  ev.push({ e: 'deal', order, cardsEach: st.rules.cardsEach, open: st.open[0] });
+  ev.push({ e: 'deal', order, cardsEach: st.rules.cardsEach, open: st.open[0], joker: st.jokerCard, jokerRank: st.jokerRank! });
   st.turn = order[0];
   st.step = 'discard';
   st.turnAt = now;
@@ -415,7 +432,7 @@ export function lcAct(st: LcState, uid: string, action: LcAction, now: number, a
   switch (action?.type) {
     case 'declare': {
       if (st.step !== 'discard') throw err('declare_first', 'UNDER is declared at the start of your turn, before you drop a card.');
-      const pts = handTotal(me.hand);
+      const pts = handTotal(me.hand, st.jokerRank);
       if (pts > st.rules.declareMax) throw err('over_declare', `You can declare UNDER only with ${st.rules.declareMax} points or less. You have ${pts}.`);
       return [{ e: 'declare', seat, points: pts } as LcEvent].concat(settle(st, seat));
     }
@@ -516,7 +533,7 @@ function advance(st: LcState, now: number): LcEvent[] {
  */
 function settle(st: LcState, caller: number): LcEvent[] {
   const seats = inRoundSeats(st);
-  const pts = new Map(seats.map((s) => [s, handTotal(st.players[s].hand)]));
+  const pts = new Map(seats.map((s) => [s, handTotal(st.players[s].hand, st.jokerRank)]));
   const callerPts = pts.get(caller)!;
   const others = seats.filter((s) => s !== caller);
   const otherMin = Math.min(...others.map((s) => pts.get(s)!));
@@ -535,7 +552,7 @@ function settle(st: LcState, caller: number): LcEvent[] {
     p.total += h.score;
     if (!p.out && p.total >= st.limit) { p.out = true; p.outRound = st.round; out.push(h.seat); ev.push({ e: 'out', seat: h.seat, total: p.total }); }
   }
-  st.result = { round: st.round, caller, callerPoints: callerPts, success, reason, lowestPoints, hands, out, commit: st.commit ?? '', deck: st.deckStr, salt: st.salt };
+  st.result = { round: st.round, caller, callerPoints: callerPts, success, reason, lowestPoints, hands, out, jokerCard: st.jokerCard, jokerRank: st.jokerRank, commit: st.commit ?? '', deck: st.deckStr, salt: st.salt };
   st.history.push({ round: st.round, caller, success, scores: st.players.map((_, i) => hands.find((h) => h.seat === i)?.score ?? null) });
   st.turn = -1;
   st.step = null;
@@ -583,7 +600,7 @@ export function lcOnDeadline(st: LcState, now: number): LcEvent[] {
   let ev: LcEvent[] = [];
   if (st.step === 'discard') {
     if (!p.hand.length) return lcAct(st, p.uid, { type: 'declare' }, now, true);
-    const worst = p.hand.reduce((a, c) => (lcPoints(c) > lcPoints(a) ? c : a), p.hand[0]);
+    const worst = p.hand.reduce((a, c) => (lcValue(c, st.jokerRank) > lcValue(a, st.jokerRank) ? c : a), p.hand[0]);
     ev = lcAct(st, p.uid, { type: 'discard', cards: [worst] }, now, true);
   }
   if (st.phase === 'playing' && st.step === 'pick' && st.players[st.turn] === p) {
@@ -629,6 +646,9 @@ export interface LcView {
   points: number;
   openTop: string | null;
   openCount: number;
+  /** The number joker under the closed deck (public), and the rank worth 0 this round. */
+  jokerCard: string | null;
+  jokerRank: string | null;
   closedCount: number;
   /** Cards the player on turn has just dropped (face up, public), waiting for their pickup. */
   pending: string[];
@@ -651,7 +671,7 @@ export function lcViewFor(st: LcState, uid: string): LcView {
   const you = lcSeatOf(st, uid);
   const me = st.players[you];
   const myTurn = st.phase === 'playing' && you >= 0 && st.turn === you;
-  const points = me ? handTotal(me.hand) : 0;
+  const points = me ? handTotal(me.hand, st.jokerRank) : 0;
   return {
     kind: 'leastcount',
     you,
@@ -675,6 +695,8 @@ export function lcViewFor(st: LcState, uid: string): LcView {
     points,
     openTop: openTop(st),
     openCount: st.open.length,
+    jokerCard: st.jokerCard,
+    jokerRank: st.jokerRank,
     closedCount: st.closed.length,
     pending: st.pending.slice(),
     last: st.last,
@@ -718,11 +740,12 @@ const AVG_CARD = 340 / 54;
 export function lcBotMove(st: LcState, seat: number, rand: () => number = Math.random): LcAction {
   const me = st.players[seat];
   const hand = me.hand;
-  const pts = handTotal(hand);
+  const val = (c: string) => lcValue(c, st.jokerRank);
+  const pts = handTotal(hand, st.jokerRank);
   if (st.step === 'pick') {
     const top = openTop(st);
     if (!st.mustClosed && top) {
-      const v = lcPoints(top);
+      const v = val(top);
       const pairs = hand.some((c) => lcRank(c) === lcRank(top));
       if (v <= 3 || (pairs && v <= 6) || !closedAvailable(st)) return { type: 'pick', from: 'open' };
     }
@@ -743,11 +766,11 @@ export function lcBotMove(st: LcState, seat: number, rand: () => number = Math.r
   for (const [rank, cards] of groups) {
     const options = cards.length === 4 ? [cards, cards.slice(0, 3)] : [cards];
     for (const drop of options) {
-      const removed = drop.reduce((a, c) => a + lcPoints(c), 0);
+      const removed = drop.reduce((a, c) => a + val(c), 0);
       const matched = !!top && lcRank(top) === rank && drop.length !== 3;
-      const openGain = top && drop.length !== 3 ? lcPoints(top) : Infinity;
+      const openGain = top && drop.length !== 3 ? val(top) : Infinity;
       const cost = matched ? 0 : Math.min(AVG_CARD, openGain);
-      const gain = removed - cost + (rank === 'X' ? -50 : 0) + drop.length * 0.01;
+      const gain = removed - cost + (rank === 'X' || rank === st.jokerRank ? -50 : 0) + drop.length * 0.01;
       if (!best || gain > best.gain) best = { cards: drop, gain };
     }
   }

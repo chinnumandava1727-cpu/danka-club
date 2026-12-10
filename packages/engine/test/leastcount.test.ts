@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   GameError, LC_DECK_SIZE, LC_RULES, type LcState, handTotal, lcAct, lcCallOff, lcCreate, lcDeck, lcJoin, lcLeave, lcNewBot, lcNextBotTask,
-  lcOnDeadline, lcPoints, lcRank, lcRemovePlayer, lcRunBot, lcSetLimit, lcSetSize, lcSetTimer, lcStartRound, lcViewFor, shuffle,
+  lcOnDeadline, lcPoints, lcRank, lcValue, lcRemovePlayer, lcRunBot, lcSetLimit, lcSetSize, lcSetTimer, lcStartRound, lcViewFor, shuffle,
 } from '../src';
 
 const T0 = 1_000_000;
@@ -18,16 +18,18 @@ function fails(fn: () => unknown): string {
   try { fn(); } catch (e) { return code(e); }
   return 'no error';
 }
-/** Every one of the 54 cards is in exactly one place: a hand, the closed deck, the open pile or the pending drop. */
+/** Every one of the 54 cards is in exactly one place: a hand, the closed deck, the open pile, the pending drop or the number joker under the deck. */
 function conserved(st: LcState) {
-  const all = [...st.players.flatMap((p) => p.hand), ...st.closed, ...st.open, ...st.pending];
+  const all = [...st.players.flatMap((p) => p.hand), ...st.closed, ...st.open, ...st.pending, ...(st.jokerCard ? [st.jokerCard] : [])];
   expect(all.length).toBe(LC_DECK_SIZE);
   expect(new Set(all).size).toBe(LC_DECK_SIZE);
 }
-/** Put a round in a known position: the given hands, open pile and closed deck, and whose turn it is. */
-function setup(st: LcState, hands: string[][], open: string[], turn = 0) {
+/** Put a round in a known position: the given hands, open pile, number joker (none by default) and whose turn it is. */
+function setup(st: LcState, hands: string[][], open: string[], turn = 0, joker: string | null = null) {
   start(st);
-  const used = new Set([...hands.flat(), ...open]);
+  st.jokerCard = joker;
+  st.jokerRank = joker === null ? null : joker[0] === 'X' ? 'A' : lcRank(joker);
+  const used = new Set([...hands.flat(), ...open, ...(joker ? [joker] : [])]);
   hands.forEach((h, i) => { st.players[i].hand = h.slice(); });
   st.open = open.slice();
   st.closed = lcDeck().filter((c) => !used.has(c));
@@ -87,7 +89,8 @@ describe('room and setup', () => {
     const ev = start(st, shuffle(lcDeck()));
     for (const p of st.players) expect(p.hand.length).toBe(7);
     expect(st.open.length).toBe(1);
-    expect(st.closed.length).toBe(54 - 42 - 1);
+    expect(st.jokerCard).not.toBeNull();
+    expect(st.closed.length).toBe(54 - 42 - 1 - 1);
     conserved(st);
     const deal = ev.find((e) => e.e === 'deal');
     // the player clockwise from the dealer (the admin, seat 0) is dealt first and plays first; the dealer is last
@@ -355,6 +358,7 @@ describe('tournament', () => {
     expect(st.turn).toBe(0);
     st.players[0].hand = ['Ks', 'Kh', 'Kd', 'Kc'];
     st.players[2].hand = ['As'];
+    st.jokerCard = null; st.jokerRank = null;
     st.closed = lcDeck().filter((c) => !['Ks', 'Kh', 'Kd', 'Kc', 'As', ...st.open].includes(c));
     st.turn = 2;
     lcAct(st, 'u2', { type: 'declare' }, T0);
@@ -363,6 +367,7 @@ describe('tournament', () => {
     start(st);
     st.players[0].hand = ['Ks'];
     st.players[2].hand = ['As'];
+    st.jokerCard = null; st.jokerRank = null;
     st.turn = 2; st.step = 'discard';
     const ev = lcAct(st, 'u2', { type: 'declare' }, T0);
     expect(st.players[0].out).toBe(true);
@@ -389,7 +394,7 @@ describe('tournament', () => {
     const st = room(3);
     start(st);
     expect([st.dealer, st.turn]).toEqual([0, 1]);
-    st.players[1].hand = ['As']; st.turn = 1; st.step = 'discard';
+    st.players[1].hand = ['As']; st.jokerCard = null; st.jokerRank = null; st.turn = 1; st.step = 'discard';
     lcAct(st, 'u1', { type: 'declare' }, T0);
     start(st);
     expect([st.dealer, st.turn]).toEqual([1, 2]);
@@ -402,6 +407,79 @@ describe('tournament', () => {
     lcAct(st, 'u0', { type: 'declare' }, T0);
     expect(st.phase).toBe('ended');
     expect(st.winners).toEqual([0]);
+  });
+});
+
+describe('number joker: one card under the closed deck makes its rank worth 0 for the round', () => {
+  it('is turned up at the deal, before the open card, and every phone sees it', () => {
+    const st = room(3);
+    const deck = lcDeck();
+    const ev = start(st, deck);
+    // 21 cards dealt, then the number joker, then the open card
+    expect(st.jokerCard).toBe(deck[21]);
+    expect(st.open).toEqual([deck[22]]);
+    expect(ev.find((e) => e.e === 'deal')).toMatchObject({ joker: deck[21] });
+    for (const u of ['u0', 'u1', 'u2']) expect(lcViewFor(st, u).jokerCard).toBe(deck[21]);
+    conserved(st);
+  });
+  it('cards of its rank count 0 (any suit); printed Jokers stay 0', () => {
+    expect(lcValue('7h', '7')).toBe(0);
+    expect(lcValue('7s', '7')).toBe(0);
+    expect(lcValue('8s', '7')).toBe(8);
+    expect(lcValue('Kd', 'K')).toBe(0);
+    expect(lcValue('X1', '7')).toBe(0);
+    expect(handTotal(['7h', '7c', 'Kd', 'As'], '7')).toBe(11);
+  });
+  it('a printed Joker turned up makes the Aces the number joker', () => {
+    const st = room(2);
+    const deck = lcDeck().filter((c) => c !== 'X1');
+    deck.splice(14, 0, 'X1'); // 14 cards dealt, then the turned-up card
+    start(st, deck);
+    expect(st.jokerCard).toBe('X1');
+    expect(st.jokerRank).toBe('A');
+    expect(lcValue('Ah', st.jokerRank)).toBe(0);
+  });
+  it('the hand total, the UNDER limit and the scores all use it', () => {
+    const st = room(2);
+    setup(st, [['Ks', 'Kh', '3c'], ['Qd', '9c']], ['4d'], 0, 'Kd');
+    const v = lcViewFor(st, 'u0');
+    expect(v.points).toBe(3);
+    expect(v.options.declare).toBe(true);
+    lcAct(st, 'u0', { type: 'declare' }, T0);
+    expect(st.result!.success).toBe(true);
+    expect(st.result!.hands.map((h) => h.points)).toEqual([3, 19]);
+    expect(st.result!.jokerCard).toBe('Kd');
+    expect(st.players.map((p) => p.total)).toEqual([0, 19]);
+  });
+  it('a tie made by joker cards is still a wrong UNDER', () => {
+    const st = room(2);
+    setup(st, [['5h', '5s'], ['Qd', 'Js', '5c', '5d']], ['4d'], 0, 'Qh');
+    // joker rank Q: player 1 has 0 + 10 + 5 + 5 = 20; player 0 has 10 → success
+    lcAct(st, 'u0', { type: 'declare' }, T0);
+    expect(st.result!.success).toBe(true);
+    const s2 = room(2);
+    setup(s2, [['5h', '4s'], ['Qd', 'Qs', '9c']], ['4d'], 0, 'Qh');
+    lcAct(s2, 'u0', { type: 'declare' }, T0); // 9 vs 9 (Queens are 0)
+    expect(s2.result!.reason).toBe('tie');
+    expect(s2.result!.hands.map((h) => h.score)).toEqual([40, 0]);
+  });
+  it('stays under the deck all round: never drawn, never reshuffled', () => {
+    const st = room(2);
+    setup(st, [['9h', '2c'], ['Kd']], ['4d'], 0, '7s');
+    st.open = [...st.closed, '4d'];
+    st.closed = [];
+    lcAct(st, 'u0', { type: 'discard', cards: ['9h'] }, T0);
+    lcAct(st, 'u0', { type: 'pick', from: 'closed' }, T0);
+    expect(st.jokerCard).toBe('7s');
+    expect(st.closed).not.toContain('7s');
+    conserved(st);
+  });
+  it('the timer drops the highest card by this round’s values (joker cards are 0)', () => {
+    const st = room(2);
+    setup(st, [['Kh', '9c'], ['2d']], ['4d'], 0, 'Ks');
+    lcSetTimer(st, 'u0', true, T0);
+    const ev = lcOnDeadline(st, T0 + 31_000);
+    expect(ev.find((e) => e.e === 'discard')).toMatchObject({ cards: ['9c'] });
   });
 });
 

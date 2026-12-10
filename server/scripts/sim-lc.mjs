@@ -22,9 +22,9 @@ const until = async (fn, ms = 60_000, what = 'condition') => {
   check(false, `timed out waiting for ${what}`);
   return false;
 };
-const pts = (c) => (c[0] === 'X' ? 0 : c[0] === 'A' ? 1 : 'TJQK'.includes(c[0]) ? 10 : Number(c[0]));
 const rank = (c) => (c[0] === 'X' ? 'X' : c.slice(0, -1));
-const total = (h) => h.reduce((a, c) => a + pts(c), 0);
+const pts = (c, jr = null) => (c[0] === 'X' || (jr && rank(c) === jr) ? 0 : c[0] === 'A' ? 1 : 'TJQK'.includes(c[0]) ? 10 : Number(c[0]));
+const total = (h, jr = null) => h.reduce((a, c) => a + pts(c, jr), 0);
 
 class Player {
   constructor(i, code) { this.i = i; this.code = code; this.view = null; this.errors = []; this.seq = 0; this.open(); }
@@ -45,9 +45,10 @@ class Player {
     if (v.phase === 'playing') {
       check(v.result === null, 'no reveal during play');
       const counts = v.players.reduce((a, p) => a + p.cardCount, 0);
-      check(counts + v.closedCount + v.openCount + v.pending.length === 54, `54 cards accounted for (round ${v.round})`);
+      check(counts + v.closedCount + v.openCount + v.pending.length + (v.jokerCard ? 1 : 0) === 54, `54 cards accounted for (round ${v.round})`);
+      check(!!v.jokerCard && v.jokerRank === (v.jokerCard[0] === 'X' ? 'A' : rank(v.jokerCard)), 'the number joker is shown under the deck');
       check(v.hand.length === v.players[v.you].cardCount, 'own hand matches the count everyone sees');
-      check(v.points === total(v.hand), 'points match the hand');
+      check(v.points === total(v.hand, v.jokerRank), 'points match the hand (number joker = 0)');
     }
     for (const e of m.events) if (e.e === 'pick' && e.from === 'closed') check(e.card === null, 'closed pickups are never announced');
   }
@@ -104,7 +105,7 @@ async function main() {
         check(r.success === ok, 'UNDER succeeds only when strictly lowest');
         check(c.points <= 10, 'the caller had 10 or less');
         const min = Math.min(...others.map((h) => h.points));
-        for (const h of r.hands) check(h.points === total(h.cards), 'revealed points match the cards');
+        for (const h of r.hands) check(h.points === total(h.cards, r.jokerRank), 'revealed points match the cards (number joker = 0)');
         for (const h of others) check(h.score === (ok ? h.points : h.points === min ? 0 : h.points), 'other players scored by the rules');
         check(c.score === (ok ? 0 : 40), 'caller scored 0 or the 40 penalty');
         check(sha(`${r.deck}|${r.salt}`) === r.commit, 'fairness proof matches the fingerprint');
@@ -145,7 +146,7 @@ async function main() {
           continue; // the pickup is the next move
         }
       } else {
-        const best = Object.values(groups).sort((a, b) => total(b) - total(a))[0];
+        const best = Object.values(groups).sort((a, b) => total(b, mv.jokerRank) - total(a, mv.jokerRank))[0];
         const id = me.act({ type: 'discard', cards: best });
         if (!resent) {
           // the same move sent twice (a dropout resend) is applied once
@@ -160,7 +161,7 @@ async function main() {
         testedPick = true;
         await me.err(() => me.act({ type: 'declare' }), 'declare_first');
       }
-      const from = mv.options.pick?.open && mv.openTop && pts(mv.openTop) <= 3 ? 'open' : 'closed';
+      const from = mv.options.pick?.open && mv.openTop && pts(mv.openTop, mv.jokerRank) <= 3 ? 'open' : 'closed';
       me.act({ type: 'pick', from });
     }
     await until(() => me.seq > seq0, 5000, 'move applied');
