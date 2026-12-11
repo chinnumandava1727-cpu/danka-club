@@ -36,12 +36,11 @@ const lcStub = (env: Env, code: string) => env.LC_ROOMS.get(env.LC_ROOMS.idFromN
 type Info = { exists: boolean; game?: GameKind } & Record<string, unknown>;
 const infoOf = async (stub: { fetch: (url: string) => Promise<Response> }): Promise<Info> => (await (await stub.fetch('https://room/info')).json()) as Info;
 
-/** Which game a code belongs to. Least Count rooms are looked up first (an unknown code costs Least Count nothing). */
+/** Which game a code belongs to. Both games are asked at the same time, so joining waits for one lookup, not two. */
 async function findRoom(env: Env, code: string): Promise<Info | null> {
-  const lc = await infoOf(lcStub(env, code));
-  if (lc.exists) return { ...lc, game: 'leastcount' };
-  const danka = await infoOf(roomStub(env, code));
-  return danka.exists ? { ...danka, game: 'danka' } : null;
+  const [danka, lc] = await Promise.all([infoOf(roomStub(env, code)), infoOf(lcStub(env, code))]);
+  if (danka.exists) return { ...danka, game: 'danka' };
+  return lc.exists ? { ...lc, game: 'leastcount' } : null;
 }
 
 export default {
@@ -76,7 +75,7 @@ export default {
             if (res.status === 409) continue;
             return json({ code, game, joinUrl: `${url.origin}/j/${code}` }, 201);
           }
-          if ((await infoOf(lcStub(env, code))).exists) continue;
+          // Danka rooms are created exactly as before Least Count (no extra lookup); a Least Count room checks both games
           const res = await roomStub(env, code).fetch('https://room/init', {
             method: 'POST',
             body: JSON.stringify({ code, uid: me.uid, name: me.name, seats: Number(body.seats) || 7, bots: Math.max(0, Math.min(9, Math.floor(Number(body.bots) || 0))) }),

@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { loadMe, saveMe, tokenFor, type Me } from './lib/identity';
 import { createRoom, roomInfo, type GameKind } from './lib/net';
 import { ensureAudio, play } from './lib/sound';
 import { buzz, HAP } from './lib/haptics';
 import { applySettings } from './lib/settings';
 import { Room } from './screens/Room';
-import { LeastCountRoom } from './screens/LeastCount';
+// Least Count loads only when someone opens a Least Count room, so Danka players download nothing extra.
+const LeastCountRoom = lazy(() => import('./screens/LeastCount').then((m) => ({ default: m.LeastCountRoom })));
 import { SettingsSheet } from './screens/SettingsSheet';
 import { Icon } from './screens/Icon';
 
@@ -87,9 +88,11 @@ export function App() {
         <Join prefill={prefill.current} onBack={() => { prefill.current = ''; setScreen('home'); }} onJoined={enterRoom} />
       )}
       {me && screen === 'room' && code && (game === 'leastcount'
-        ? <LeastCountRoom key={code} me={me} code={code} toast={showToast}
-          onExit={(msg) => { try { localStorage.removeItem('danka-room'); } catch { /* ignore */ } if (msg) showToast(msg); setCode(null); setScreen('home'); }}
-          onSettings={() => setSettingsOpen(true)} />
+        ? <Suspense fallback={<section className="screen" id="lobby"><div className="center-msg"><div className="spinner" /><p>Opening Least Count…</p></div></section>}>
+          <LeastCountRoom key={code} me={me} code={code} toast={showToast}
+            onExit={(msg) => { try { localStorage.removeItem('danka-room'); } catch { /* ignore */ } if (msg) showToast(msg); setCode(null); setScreen('home'); }}
+            onSettings={() => setSettingsOpen(true)} />
+        </Suspense>
         : <Room key={code} me={me} code={code} toast={showToast}
           onExit={(msg) => { try { localStorage.removeItem('danka-room'); } catch { /* ignore */ } if (msg) showToast(msg); setCode(null); setScreen('home'); }}
           onSettings={() => setSettingsOpen(true)} />

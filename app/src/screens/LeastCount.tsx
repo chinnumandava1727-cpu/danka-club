@@ -13,6 +13,7 @@ import { useTableFrame } from '../lib/tableFrame';
 import { CX, RAIL_BOTTOM, geo, posFor, toward } from '../lib/tableGeo';
 import type { ToastFn } from '../App';
 import { Icon } from './Icon';
+import '../lc.css';
 
 const COLORS = ['#F4A300', '#81B29A', '#E07A5F', '#F2CC8F', '#B8A1D9', '#6FB7E0'];
 const colorOf = (i: number) => COLORS[i % COLORS.length];

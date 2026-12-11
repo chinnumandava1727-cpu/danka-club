@@ -19,7 +19,7 @@ working, tested results, not code walkthroughs).
 | --- | --- |
 | `packages/engine` | Pure TypeScript rules engine, no I/O. `src/danka.ts` state machine (games, Well Cut, betting, loans, Placecut, ledger, per-player views), `src/hands.ts` hand ranking (local rules), `src/rules.ts` every number (`DANKA_RULES`), `src/bots.ts` computer players. Tests in `test/` (vitest). |
 | `packages/engine` (Least Count) | `src/leastcount.ts`: rules (`LC_RULES`), turns, scoring, tournament, `lcViewFor`, computer players. Tests in `test/leastcount.test.ts`. |
-| `server` | Cloudflare Worker + one Durable Object per room: `src/room.ts` (Danka: WebSocket hibernation, alarms, SQLite `ledger` and `settlements_v2`) and `src/lcroom.ts` (Least Count). `src/index.ts` routes a code to its game (Least Count rooms looked up first). `src/protocol.ts` message types. `scripts/sim.mjs` 7-player Danka simulation; `scripts/sim-lc.mjs` Least Count tournament check. |
+| `server` | Cloudflare Worker + one Durable Object per room: `src/room.ts` (Danka: WebSocket hibernation, alarms, SQLite `ledger` and `settlements_v2`) and `src/lcroom.ts` (Least Count). `src/index.ts` routes a code to its game (both games looked up at once; Danka wins if both exist). `src/protocol.ts` message types. `scripts/sim.mjs` 7-player Danka simulation; `scripts/sim-lc.mjs` Least Count tournament check. |
 | `app` | React 18 + Vite web app, served by the Worker as static assets. `src/screens/Room.tsx` is the table, waiting room, Placecut and admin screens. `src/casino.css` is the upright "Classic Casino" table, laid out in a fixed 430px-wide frame (`src/lib/tableFrame.ts`) that is scaled to the phone. |
 
 ## Commands
