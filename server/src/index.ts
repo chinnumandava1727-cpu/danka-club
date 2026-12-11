@@ -43,17 +43,17 @@ type Info = { exists: boolean; game?: GameKind } & Record<string, unknown>;
 const infoOf = async (stub: { fetch: (url: string) => Promise<Response> }): Promise<Info> => (await (await stub.fetch('https://room/info')).json()) as Info;
 
 /**
- * Which game a code belongs to. A Least Count code (see gameHint) asks the Least Count room alone: no wasted wake-up
- * of an empty Danka room. Otherwise, or when that misses (codes made before the hint), both games are asked at once.
+ * Which game a code belongs to. The code's hint (see gameHint) says which game to ask first, and only that room server
+ * is woken. Joining a Danka room no longer also wakes an empty Least Count room (that extra lookup made every Danka
+ * join wait for the slower of two answers: median 322 → 480 ms, slowest 10% 571 → 1,209 ms in the Dec 2026 logs).
+ * Only when the hinted game has no such room (a Least Count code made before hints existed) is the other game asked.
  */
 async function findRoom(env: Env, code: string): Promise<Info | null> {
-  if (gameHint(code) === 'leastcount') {
-    const lc = await infoOf(lcStub(env, code));
-    if (lc.exists) return { ...lc, game: 'leastcount' };
-  }
-  const [danka, lc] = await Promise.all([infoOf(roomStub(env, code)), infoOf(lcStub(env, code))]);
-  if (danka.exists) return { ...danka, game: 'danka' };
-  return lc.exists ? { ...lc, game: 'leastcount' } : null;
+  const lcFirst = gameHint(code) === 'leastcount';
+  const first = await infoOf(lcFirst ? lcStub(env, code) : roomStub(env, code));
+  if (first.exists) return { ...first, game: lcFirst ? 'leastcount' : 'danka' };
+  const other = await infoOf(lcFirst ? roomStub(env, code) : lcStub(env, code));
+  return other.exists ? { ...other, game: lcFirst ? 'danka' : 'leastcount' } : null;
 }
 
 export default {
