@@ -59,7 +59,7 @@ export function SettingsSheet({ open, onClose, toast }: { open: boolean; onClose
         {tab === 'display' && <div className="set-group on">
           <div className="set-row col"><div className="lbl"><b>Table theme</b></div>
             <div className="swatches">
-              {([['godavari', 'Godavari Night', 'radial-gradient(#0F3D3E,#0A2B2C)'], ['maroon', 'Royal Maroon', 'radial-gradient(#5A1E2A,#3B111B)'], ['green', 'Classic Green', 'radial-gradient(#1D5B32,#103B20)']] as const).map(([v, l, bg]) => (
+              {([['godavari', 'Midnight Blue', 'radial-gradient(#1A3C6A,#0C2244)'], ['maroon', 'Royal Maroon', 'radial-gradient(#5A1E2A,#3B111B)']] as const).map(([v, l, bg]) => (
                 <button key={v} className={`sw${s.theme === v ? ' on' : ''}`} style={{ background: bg }} onClick={() => { set({ theme: v }); play('chime'); buzz(HAP.click); }}>{l}</button>
               ))}
             </div></div>

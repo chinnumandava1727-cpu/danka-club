@@ -10,7 +10,18 @@ are added one at a time):
 | --- | --- |
 | `packages/engine` | The rules engines. Danka: cards, cryptographic shuffle, hand ranking for 1–4 cards, Well Cut, betting, loans, bonuses, rounds, Placecut, ledger, fairness proof, and what each phone may see. Least Count: `src/leastcount.ts` (rules, scoring, tournament, views, computer players). Pure TypeScript, no I/O. |
 | `server` | Cloudflare Worker + one Durable Object per room (`Room` for Danka, `LcRoom` for Least Count). Holds the deck, turns, timers and scores; talks to the phones over WebSockets. |
-| `app` | The game client: React + Vite. Served as a web game from the same Cloudflare address; wrapped with Capacitor for Android next. |
+| `app` | The game client: React + Vite. Served as a web game from the same Cloudflare address; wrapped with Capacitor for Android next. Each game after Danka lives in its own folder, `app/src/games/<id>/` (see "Adding a game"). |
+
+### Adding a game (games never affect each other)
+
+- Engine: its own file in `packages/engine/src/<id>.ts`. It may import only `cards.ts` and `common.ts` (the error class and
+  computer-player ids), never another game's file.
+- Server: its own Durable Object class (`server/src/<id>room.ts`) and an entry in the room lookup in `server/src/index.ts`.
+- App: its own folder `app/src/games/<id>/` (screens, table CSS, sounds), loaded only when that game is opened.
+  Its CSS is scoped to `.g-<id>` or `#app.g-<id>-frame`; its animations are named `<id>-…`. The shared shell CSS
+  (`styles.css`, `extra.css`, `games.css`) never styles a game; Danka's table CSS (`casino.css`) applies only under `.casino`.
+- `npm test` runs `scripts/check-isolation.mjs` first, which fails on a CSS leak, an unnamed animation or a cross-game import.
+- No table uses green (Rc's rule): Danka is Midnight Blue (or Royal Maroon in Settings); Least Count is navy with gold trim.
 
 ## House rules
 
@@ -83,7 +94,15 @@ resent actions applied once (action ids), 1.5 s grace on timed turns, double-tap
 
 From the group's document "DANKA CLUB – LEAST COUNT, Complete Game Rules" plus Rc's answers (Dec 2026). The engine is
 `packages/engine/src/leastcount.ts` (`LC_RULES` holds every number); the room is `server/src/lcroom.ts`; the screens are
-`app/src/screens/LeastCount.tsx`. Nothing is shared with Danka's rules.
+`app/src/games/leastcount/` (sideways table, result table, scoreboard, Training). Nothing is shared with Danka's rules.
+
+Table and feel (modelled on Least Count Rush for layout, Ace2Three for card and table look; no rules copied from either):
+- The table is sideways (landscape); on an upright phone it turns itself 90°. Navy felt, black rail, gold trim.
+- Recorded card sounds (deal, slide, place, shuffle) from Kenney "Casino Audio" (CC0, `app/public/sfx/cards/`),
+  plus vibration patterns for each move (`games/leastcount/sfx.ts`). iPhones have no web vibration; native haptics
+  come with the app-store build.
+- **Training** ("New to Least Count? Learn in 2 minutes"): an 18-step guided practice game against two computer players
+  on a set deal, covering drop, match, pick, three of a kind, the number joker and UNDER, then "Play with computer".
 
 - 2–6 players (friends and/or computer players). **7 cards each** from **one 52-card deck + 2 Jokers** (54 cards).
   One card face up starts the open pile; the rest is the closed deck.
@@ -116,8 +135,10 @@ Decisions made where the document is silent (tell Claude if the group plays thes
 - **Everyone knocked out in the same round:** the lowest total wins (equal totals share the win).
 - **Admin calls it off:** the round being played is settled first; the lowest total among players still in wins.
 - **Someone leaves mid-round:** their cards go under the open pile and play carries on; if one player is left, they win.
-- **Turn timer** (admin switch, off by default, 30 s): when it runs out the server drops that player's highest card
-  and picks from the closed deck (from the closed deck after three of a kind too).
+- **Turn timer** (on by default in every new room, 30 s per turn; the admin can switch it off in Settings): a ring
+  runs round the player's avatar and a seconds badge shows in the last 10 s. On your own turn a chime sounds at 10 s
+  and an alarm bell rings every second for the last 5 (louder each second), with vibration and a red "Hurry!" bar.
+  When it runs out the server drops that player's highest card and picks from the closed deck ("Time up!").
 - Fairness: each round's deck is fingerprinted (SHA-256 of `deck|salt`) at the deal and revealed after the round
   ("Check this deal was fair" on the result screen). Mid-round reshuffles are crypto-random but not part of that proof.
 - Nothing from Danka (coins, Well Cut, Placecut) applies to Least Count.

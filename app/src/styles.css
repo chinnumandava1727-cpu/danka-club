@@ -2,7 +2,7 @@
 /* Layout idea: one phone-sized app frame; screens stack inside it; the table is a felt oval with 6 seats in an arc and your hand anchored at the bottom. */
 :root{
   --night:#0B1220; --night-2:#121A2B; --night-3:#1A2438; --line:#26324A;
-  --felt:#0F3D3E; --felt-2:#0A2B2C; --brass:#C8963E; --brass-2:#E2B865;
+  --felt:#1A3C6A; --felt-2:#0C2244; --brass:#C8963E; --brass-2:#E2B865;
   --marigold:#F4A300; --ivory:#F5EFE3; --muted:#9AA6BC;
   --win:#2FBF71; --alert:#E5484D; --blind:#4C8DFF; --seen:#FFB547;
   --display:"Baloo 2", "Trebuchet MS", system-ui, sans-serif;
@@ -10,7 +10,7 @@
   color-scheme: dark;
 }
 :root[data-table="maroon"]{ --felt:#5A1E2A; --felt-2:#3B111B; }
-:root[data-table="green"]{ --felt:#1D5B32; --felt-2:#103B20; }
+/* the green table theme was retired (Dec 2026): saved "green" settings load as Midnight Blue */
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
 html,body{height:100%; margin:0}
 body{background:#060A12; color:var(--ivory); font-family:var(--body); overflow:hidden;
@@ -238,6 +238,7 @@ button:focus-visible, input:focus-visible{outline:2px solid var(--marigold); out
 .scrim.on{opacity:1; pointer-events:auto}
 .sheet{position:absolute; left:0; right:0; bottom:0; z-index:45; background:var(--night-2); border-top:1px solid var(--line); border-radius:24px 24px 0 0; transform:translateY(105%); transition:transform .3s cubic-bezier(.2,.9,.3,1); max-height:86%; display:flex; flex-direction:column; padding-bottom:env(safe-area-inset-bottom)}
 .sheet.on{transform:none}
+.sheet:not(.on){visibility:hidden; pointer-events:none; transition:transform .3s cubic-bezier(.2,.9,.3,1), visibility 0s linear .3s}
 .grab{width:42px; height:5px; border-radius:5px; background:#3A4762; margin:10px auto 4px}
 .sheet h3{margin:4px 18px 10px; font-family:var(--display); font-size:22px; font-weight:700; display:flex; justify-content:space-between; align-items:center}
 .sheet-body{overflow:auto; padding:0 18px 18px}

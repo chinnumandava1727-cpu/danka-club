@@ -9,6 +9,7 @@
  * Rule references (§) are to "DANKA CLUB – Complete Game Rules, Regulations & Developer Specification".
  */
 import { type Card, cardCode, cryptoRandInt, deckString } from './cards';
+import { BOT_PREFIX, GameError, isBotUid } from './common';
 import { type HandValue, compareHands, evaluate } from './hands';
 import { type DankaRules, MAX_SEATS } from './rules';
 
@@ -316,11 +317,6 @@ export interface State {
   txSeq: number;
 }
 
-export class GameError extends Error {
-  constructor(public code: string, message: string) {
-    super(message);
-  }
-}
 
 const fail = (code: string, message: string): never => {
   throw new GameError(code, message);
@@ -428,8 +424,6 @@ export function createRoom(opts: { rules: DankaRules; admin: { uid: string; name
 
 /** §2 Join, or reconnect to your own seat. New players join only before the first game or at a settlement. */
 /** Computer players have uids starting with this prefix; they are seated and played by the server. */
-export const BOT_PREFIX = 'cpu:';
-export const isBotUid = (uid: string) => uid.startsWith(BOT_PREFIX);
 
 export function join(st: State, uid: string, name: string, now: number): { seat: number; events: GameEvent[] } {
   const existing = seatOf(st, uid);

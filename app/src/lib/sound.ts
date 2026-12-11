@@ -71,6 +71,16 @@ const SFX = {
   fire() { noise(0.16, 0.55, 1800, 0.5); noise(0.3, 0.2, 600, 0.5, 0.05); for (let i = 0; i < 5; i++) noise(0.03, 0.15, 4000, 1, 0.12 + i * 0.05); },
   tomato() { noise(0.22, 0.38, 420, 0.7); tone(120, 0.14, 'sine', 0.2); },
   clap() { for (let i = 0; i < 9; i++) noise(0.04, 0.25, 1500 + Math.random() * 600, 1, i * 0.085 + Math.random() * 0.03); },
+  /** An alarm-clock bell: a hammer striking a metal bell ~18 times a second. level 1 (soft) … 5 (loud, longer). */
+  alarm(level = 3) {
+    const L = Math.max(1, Math.min(5, Number(level) || 3)), n = 5 + L * 2, v = 0.035 + L * 0.012, f = 1180;
+    for (let i = 0; i < n; i++) {
+      const t = i * 0.055, k = 0.85 + 0.15 * Math.sin(i);
+      tone(f, 0.11, 'sine', v * k, t); tone(f * 2.76, 0.07, 'sine', v * 0.45 * k, t); tone(f * 5.4, 0.04, 'sine', v * 0.2 * k, t);
+      noise(0.012, v * 0.5, 5200, 2, t);
+    }
+    tone(f, 0.35, 'sine', v * 0.6, n * 0.055); tone(f * 2.76, 0.22, 'sine', v * 0.2, n * 0.055);
+  },
   gong() { tone(98, 1.4, 'sine', 0.3); tone(196, 1.0, 'sine', 0.08); },
 };
 export type Sfx = keyof typeof SFX;
@@ -78,4 +88,56 @@ export type Sfx = keyof typeof SFX;
 export function play(name: Sfx, arg?: number | boolean): void {
   ensureAudio();
   try { (SFX[name] as (a?: unknown) => void)(arg); } catch { /* audio unavailable */ }
+}
+
+/* ---------- recorded sounds (a game loads its own set; nothing here changes the synthesised sounds above) ---------- */
+
+const samples = new Map<string, AudioBuffer>();
+const loading = new Map<string, Promise<void>>();
+
+/** Fetch and decode recorded sounds once (e.g. real card slides). Safe to call repeatedly. */
+export function loadSamples(urls: Record<string, string>): Promise<void> {
+  ensureAudio();
+  const jobs = Object.entries(urls).map(([name, url]) => {
+    if (samples.has(name)) return Promise.resolve();
+    let p = loading.get(name);
+    if (!p) {
+      p = fetch(url)
+        .then((r) => r.arrayBuffer())
+        .then((b) => new Promise<AudioBuffer>((ok, bad) => { if (!ac) return bad(new Error('no audio')); ac.decodeAudioData(b, ok, bad); }))
+        .then((buf) => { samples.set(name, buf); })
+        .catch(() => { loading.delete(name); });
+      loading.set(name, p);
+    }
+    return p;
+  });
+  return Promise.all(jobs).then(() => {});
+}
+
+/**
+ * Play a recorded sound by name. `pick` chooses among numbered takes (name1, name2 …) so repeats never sound
+ * mechanical; `rate` and `vol` vary it slightly. Returns false if it isn't loaded yet (the caller can fall back).
+ */
+export function playSample(name: string, o: { vol?: number; rate?: number; delay?: number; takes?: number; pan?: number } = {}): boolean {
+  if (!ac || !master || !settings.sound) return true;
+  const key = o.takes ? `${name}${1 + Math.floor(Math.random() * o.takes)}` : name;
+  const buf = samples.get(key) ?? samples.get(name);
+  if (!buf) return false;
+  if (ac.state === 'suspended') ac.resume().catch(() => {});
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = (o.rate ?? 1) * (0.96 + Math.random() * 0.08);
+  const g = ac.createGain();
+  g.gain.value = (o.vol ?? 1) * (0.9 + Math.random() * 0.1);
+  let node: AudioNode = g;
+  if (o.pan && 'createStereoPanner' in ac) {
+    const p = ac.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, o.pan));
+    g.connect(p);
+    node = p;
+  }
+  src.connect(g);
+  node.connect(master);
+  src.start(ac.currentTime + (o.delay ?? 0) / 1000);
+  return true;
 }

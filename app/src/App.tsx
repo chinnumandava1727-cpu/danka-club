@@ -6,7 +6,8 @@ import { buzz, HAP } from './lib/haptics';
 import { applySettings } from './lib/settings';
 import { Room } from './screens/Room';
 // Least Count loads only when someone opens a Least Count room, so Danka players download nothing extra.
-const LeastCountRoom = lazy(() => import('./screens/LeastCount').then((m) => ({ default: m.LeastCountRoom })));
+const LeastCountRoom = lazy(() => import('./games/leastcount/LeastCount').then((m) => ({ default: m.LeastCountRoom })));
+const LeastCountTraining = lazy(() => import('./games/leastcount/Training').then((m) => ({ default: m.Training })));
 import { SettingsSheet } from './screens/SettingsSheet';
 import { Icon } from './screens/Icon';
 
@@ -25,7 +26,7 @@ const loadGame = (key: string): GameKind => { try { return localStorage.getItem(
 
 export function App() {
   const [me, setMe] = useState<Me | null>(loadMe());
-  const [screen, setScreen] = useState<'home' | 'join' | 'room'>('home');
+  const [screen, setScreen] = useState<'home' | 'join' | 'room' | 'lc-training'>('home');
   const [code, setCode] = useState<string | null>(null);
   const [game, setGame] = useState<GameKind>('danka');
   const [homeGame, setHomeGame] = useState<GameKind>(() => loadGame('danka-home-game'));
@@ -59,19 +60,20 @@ export function App() {
     history.replaceState(null, '', location.pathname);
   };
 
-  const onCreate = async (seats: number, bots = 0) => {
+  const onCreateGame = async (seats: number, bots: number, g: GameKind) => {
     if (!me || busy) return;
     play('tap'); buzz(HAP.click); setBusy(true);
-    const pre = homeGame === 'danka' ? 'danka' : 'lc';
+    const pre = g === 'danka' ? 'danka' : 'lc';
     try { localStorage.setItem(bots ? `${pre}-bots` : `${pre}-seats`, String(bots || seats)); } catch { /* ignore */ }
     try {
-      enterRoom(await createRoom(tokenFor(me), seats, bots, homeGame), homeGame);
+      enterRoom(await createRoom(tokenFor(me), seats, bots, g), g);
     } catch (e) {
       play('error'); buzz(HAP.error); showToast((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
+  const onCreate = (seats: number, bots = 0) => onCreateGame(seats, bots, homeGame);
 
   return (
     <div id="app">
@@ -80,9 +82,17 @@ export function App() {
         <Home me={me} busy={busy} game={homeGame}
           onGame={(g) => { setHomeGame(g); play('tick'); buzz(HAP.tick); try { localStorage.setItem('danka-home-game', g); } catch { /* ignore */ } }}
           onCreate={onCreate}
+          onTraining={() => { play('tap'); buzz(HAP.tick); setScreen('lc-training'); }}
           onJoin={() => { play('tap'); buzz(HAP.tick); setScreen('join'); }}
           onSettings={() => { play('tap'); setSettingsOpen(true); }}
           onRename={() => { setMe(null); }} />
+      )}
+      {me && screen === 'lc-training' && (
+        <Suspense fallback={<section className="screen" id="lobby"><div className="center-msg"><div className="spinner" /><p>Opening training…</p></div></section>}>
+          <LeastCountTraining me={me} toast={showToast}
+            onDone={() => setScreen(code ? 'room' : 'home')}
+            onPlay={() => { try { localStorage.setItem('lc-trained', '1'); } catch { /* ignore */ } if (code) setScreen('room'); else { setHomeGame('leastcount'); setScreen('home'); onCreateGame(4, 3, 'leastcount'); } }} />
+        </Suspense>
       )}
       {me && screen === 'join' && (
         <Join prefill={prefill.current} onBack={() => { prefill.current = ''; setScreen('home'); }} onJoined={enterRoom} />
@@ -91,7 +101,8 @@ export function App() {
         ? <Suspense fallback={<section className="screen" id="lobby"><div className="center-msg"><div className="spinner" /><p>Opening Least Count…</p></div></section>}>
           <LeastCountRoom key={code} me={me} code={code} toast={showToast}
             onExit={(msg) => { try { localStorage.removeItem('danka-room'); } catch { /* ignore */ } if (msg) showToast(msg); setCode(null); setScreen('home'); }}
-            onSettings={() => setSettingsOpen(true)} />
+            onSettings={() => setSettingsOpen(true)}
+            onTraining={() => setScreen('lc-training')} />
         </Suspense>
         : <Room key={code} me={me} code={code} toast={showToast}
           onExit={(msg) => { try { localStorage.removeItem('danka-room'); } catch { /* ignore */ } if (msg) showToast(msg); setCode(null); setScreen('home'); }}
@@ -127,7 +138,7 @@ function NameScreen({ onDone }: { onDone: (name: string) => void }) {
   );
 }
 
-function Home(p: { me: Me; busy: boolean; game: GameKind; onGame: (g: GameKind) => void; onCreate: (seats: number, bots?: number) => void; onJoin: () => void; onSettings: () => void; onRename: () => void }) {
+function Home(p: { me: Me; busy: boolean; game: GameKind; onGame: (g: GameKind) => void; onCreate: (seats: number, bots?: number) => void; onJoin: () => void; onSettings: () => void; onRename: () => void; onTraining: () => void }) {
   const [sizeOpen, setSizeOpen] = useState(false);
   const [cpuOpen, setCpuOpen] = useState(false);
   const G = GAMES.find((g) => g.id === p.game)!;
@@ -167,6 +178,7 @@ function Home(p: { me: Me; busy: boolean; game: GameKind; onGame: (g: GameKind) 
         <div className="rules-card">
           <b>{G.name} house rules</b>
           {G.rules.map((r) => <span key={r}>{r}</span>)}
+          {lc && <button className="train-link" onClick={p.onTraining}>New to Least Count? Learn in 2 minutes →</button>}
         </div>
       </div>
       <p className="fine">Coins have no cash value.</p>

@@ -12,8 +12,9 @@ export function centerOf(el: Element | null): Pt | null {
   return toLocal(r.left + r.width / 2, r.top + r.height / 2);
 }
 
-export const seatAvatar = (seat: number) => document.querySelector(`[data-seat="${seat}"] .av`);
-export const seatMinis = (seat: number) => document.querySelector(`[data-seat="${seat}"] .minis`) ?? seatAvatar(seat);
+// A game marks its seat parts with data-fx="av" / data-fx="minis" (Danka's table uses the .av / .minis classes).
+export const seatAvatar = (seat: number) => document.querySelector(`[data-seat="${seat}"] [data-fx="av"], [data-seat="${seat}"] .av`);
+export const seatMinis = (seat: number) => document.querySelector(`[data-seat="${seat}"] [data-fx="minis"], [data-seat="${seat}"] .minis`) ?? seatAvatar(seat);
 export const potEl = () => document.querySelector('.pot');
 export const deckEl = () => document.getElementById('deck');
 

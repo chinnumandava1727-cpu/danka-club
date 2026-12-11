@@ -26,3 +26,6 @@
   .gp b{font-size:17px}
 }
 
+
+/* Least Count's training link on the home rules card */
+.rules-card .train-link{margin-top:4px; align-self:flex-start; font-size:12.5px; font-weight:800; color:var(--marigold); text-decoration:underline; padding:2px 0}

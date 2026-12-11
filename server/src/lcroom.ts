@@ -55,6 +55,7 @@ export class LcRoom extends DurableObject<Env> {
     const now = Date.now();
     const rules = { ...LC_RULES, limits: [...LC_RULES.limits] };
     const game = lcCreate({ rules, admin: { uid: body.uid, name: body.name }, now, tableSize: body.seats, limit: body.limit });
+    game.timerOn = true; // every turn is timed by default (30 s); the admin can switch it off in Settings
     this.s = { game, code: body.code, seq: 1, recent: [] };
     // "Play with computer": seat the computer players at once (the table grows to fit them)
     const bots = Math.max(0, Math.min(rules.maxPlayers - 1, Math.floor(Number(body.bots) || 0)));

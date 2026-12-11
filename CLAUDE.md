@@ -20,13 +20,14 @@ working, tested results, not code walkthroughs).
 | `packages/engine` | Pure TypeScript rules engine, no I/O. `src/danka.ts` state machine (games, Well Cut, betting, loans, Placecut, ledger, per-player views), `src/hands.ts` hand ranking (local rules), `src/rules.ts` every number (`DANKA_RULES`), `src/bots.ts` computer players. Tests in `test/` (vitest). |
 | `packages/engine` (Least Count) | `src/leastcount.ts`: rules (`LC_RULES`), turns, scoring, tournament, `lcViewFor`, computer players. Tests in `test/leastcount.test.ts`. |
 | `server` | Cloudflare Worker + one Durable Object per room: `src/room.ts` (Danka: WebSocket hibernation, alarms, SQLite `ledger` and `settlements_v2`) and `src/lcroom.ts` (Least Count). `src/index.ts` routes a code to its game (both games looked up at once; Danka wins if both exist). `src/protocol.ts` message types. `scripts/sim.mjs` 7-player Danka simulation; `scripts/sim-lc.mjs` Least Count tournament check. |
+| `app/src/games/<id>/` | One folder per game after Danka (Least Count: `games/leastcount/`: `Table.tsx` sideways table, `LeastCount.tsx` room, lobby, sheets, `Training.tsx` guided lesson, `useTableFx.ts` animations, sounds, timer, `table.css` scoped to `.g-leastcount`). Lazy-loaded. Its sideways frame comes from `useLandscapeFrame` in `app/src/lib/tableFrame.ts` (412 px high, turns 90° on an upright phone). |
 | `app` | React 18 + Vite web app, served by the Worker as static assets. `src/screens/Room.tsx` is the table, waiting room, Placecut and admin screens. `src/casino.css` is the upright "Classic Casino" table, laid out in a fixed 430px-wide frame (`src/lib/tableFrame.ts`) that is scaled to the phone. |
 
 ## Commands
 
 ```bash
 npm install
-npm test             # engine rules tests (136 at last count); must all pass
+npm test             # game isolation check + engine rules tests (136 at last count); must all pass
 npm run typecheck    # engine + server + app
 npm run build        # builds app/dist (the Worker serves it)
 # local server with short timers for testing (dev mode accepts short ids, used by the simulation):
@@ -64,6 +65,15 @@ using "Play with computer" against computer players. Check UI changes on screen,
 - Admin actions are logged in the ledger; the admin cannot see cards, change the shuffle or edit balances.
 - Virtual coins only: no real money, no deposits or withdrawals, no payment details anywhere.
 
+## Games must not affect each other
+
+- Each game: own engine file (imports only `cards.ts`/`common.ts`), own Durable Object, own `app/src/games/<id>/` folder.
+- Game CSS is scoped to `.g-<id>` / `#app.g-<id>-frame`, animations named `<id>-…`; shared CSS has no `.g-` selector;
+  Danka's `casino.css` only under `.casino`. `scripts/check-isolation.mjs` (run by `npm test`) enforces this.
+- No green on any table (Rc). Danka felt: Midnight Blue or Royal Maroon. Least Count: navy, black rail, gold.
+- Reference apps (Least Count Rush, Ace2Three) are for look, sound and layout only; never copy their rules.
+  Ace2Three-style rummy is planned as the next game, with its own rules.
+
 ## Least Count rules that must hold
 
 - Rules are in README "Least Count". Only TWO local changes from the reference: exactly three of a kind must pick from
@@ -74,6 +84,7 @@ using "Play with computer" against computer players. Check UI changes on screen,
 - 7 cards, 52 + 2 Jokers; drop one card or a same-rank set; pick one card (closed deck or the open pile's top card
   only); matching the open card's rank = no pickup; UNDER only before dropping, at 10 points or less.
 - Never send another player's cards before a declaration; closed-deck pickups are never announced.
+- Turn timer is on by default in new rooms (`game.timerOn = true` in `lcroom.ts`), 30 s a turn; alarm bell last 5 s.
 - Every card is always in exactly one place (tests and `sim-lc.mjs` check all 54, the number joker included).
 
 When the group sends a rule change: update the engine, update or add tests (many tests assume the turn order

@@ -5,7 +5,7 @@ export interface Settings {
   intensity: number;
   four: boolean;
   warn: boolean;
-  theme: 'godavari' | 'maroon' | 'green';
+  theme: 'godavari' | 'maroon';
   reduce: boolean;
 }
 
@@ -15,6 +15,7 @@ function load(): Settings {
   const s = { ...DEFAULT_SETTINGS };
   try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) s.reduce = true; } catch { /* ignore */ }
   try { Object.assign(s, JSON.parse(localStorage.getItem('danka-settings') || '{}')); } catch { /* ignore */ }
+  if ((s.theme as string) === 'green') s.theme = 'godavari'; // green tables were retired (Dec 2026)
   return s;
 }
 

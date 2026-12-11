@@ -4,9 +4,10 @@
  * their cards, take bank loans, borrow from other players when they run out, and answer loan requests.
  */
 import { type Card } from './cards';
+import { BOT_PREFIX, isBotUid } from './common';
 import { CAT, evaluate } from './hands';
 import {
-  BOT_PREFIX, canBorrowFromPlayers, chooseOneCard, type GameEvent, type State, act, activeSeats, answerPlayerLoan, cancelPlayerLoan, cut, cutterSeat, deal, isBotUid,
+  canBorrowFromPlayers, chooseOneCard, type GameEvent, type State, act, activeSeats, answerPlayerLoan, cancelPlayerLoan, cut, cutterSeat, deal,
   requestPlayerLoan, seatOf, takeLoan, viewFor,
 } from './danka';
 

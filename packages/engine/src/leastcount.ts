@@ -18,7 +18,7 @@
  * Pure TypeScript, no I/O. The server shuffles (crypto) and calls these functions; phones only see `lcViewFor`.
  */
 import { cardCode, freshDeck, shuffle } from './cards';
-import { BOT_PREFIX, GameError, isBotUid } from './danka';
+import { BOT_PREFIX, GameError, isBotUid } from './common';
 
 /* ================= cards ================= */
 

@@ -13,7 +13,7 @@
 .casino .rail::before{content:''; position:absolute; inset:5px; border-radius:inherit; border:1.5px dashed rgba(255,255,255,.12)}
 .casino .rail::after{content:''; position:absolute; inset:12px; border-radius:141px; border:7px solid; border-color:#9A6232 #6B3F1F #4E2C14 #6B3F1F; box-shadow:inset 0 0 0 1px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.6)}
 #app.casino .felt{position:absolute; inset:auto; left:81px; right:81px; top:103px; bottom:245px; border-radius:134px; overflow:hidden;
-  background:radial-gradient(110% 75% at 35% 30%, #2E9152 0%, #1D6738 45%, #0F3F21 100%); box-shadow:inset 0 0 45px rgba(0,0,0,.6)}
+  background:radial-gradient(110% 75% at 35% 30%, #2B5A93 0%, #1A3C6A 45%, #0C2244 100%); box-shadow:inset 0 0 45px rgba(0,0,0,.6)}
 #app.casino .felt::before{inset:20px; border-radius:114px; border:2px solid rgba(255,214,120,.35)}
 #app.casino .felt::after{display:none}
 .casino .felt-logo{position:absolute; left:50%; bottom:46px; transform:translateX(-50%); font:800 15px var(--display); letter-spacing:.3em; color:rgba(255,214,120,.16); white-space:nowrap}
@@ -89,4 +89,4 @@
 #app.casino .cb-bar{height:230px}
 
 /* bigger suits on smaller cards: keep the big suit clear of the corner */
-#my-cards.n4 .cf .cbig{font-size:40px}
+#app.casino #my-cards.n4 .cf .cbig{font-size:40px}
