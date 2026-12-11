@@ -8,7 +8,7 @@ import { settings } from '../../lib/settings';
 import { burst, centerOf, fly, seatAvatar, seatMinis } from '../../lib/fx';
 import { frame } from '../../lib/tableFrame';
 import { faceHTML, isJoker, rankLabel, rankWord, short } from './cards';
-import { LC_HAP, loadLcSounds, panOf, sfx } from './sfx';
+import { LC_HAP, loadLcSounds, panOf, recentLocal, sfx } from './sfx';
 
 export type Banner = { title: string; sub: string; kind: 'good' | 'bad' | 'info' } | null;
 
@@ -126,12 +126,15 @@ export function useTableFx(view: LcView | null, events: LcEvent[], tick: number,
           if (e.seat === you) setTimeout(() => { play('chime'); buzz(LC_HAP.turn); }, dealEnds);
           break;
         case 'discard': {
-          const from = e.seat === you ? centerOf(handEl()) : centerOf(seatAvatar(e.seat));
-          const to = centerOf(byId('lc-pending') ?? openEl());
-          e.cards.forEach((c, k) => fly('', faceHTML(c), from, to, 330, { delay: k * 80, arc: 34, spin: k * 9 - 9 }));
-          setTimeout(() => sfx.drop(e.cards.length), 260);
+          const drawn = e.seat === you && !e.auto && recentLocal('dropAt'); // already flown when you tapped DROP
+          if (!drawn) {
+            const from = e.seat === you ? centerOf(handEl()) : centerOf(seatAvatar(e.seat));
+            const to = centerOf(byId('lc-pending') ?? openEl());
+            e.cards.forEach((c, k) => fly('', faceHTML(c), from, to, 330, { delay: k * 80, arc: 34, spin: k * 9 - 9 }));
+            setTimeout(() => sfx.drop(e.cards.length), 260);
+          }
           if (e.auto && e.seat === you && v.timerOn) hooks.toast('Time up! Your highest card was dropped for you');
-          if (e.seat === you) buzz(LC_HAP.drop);
+          if (e.seat === you && !drawn) buzz(LC_HAP.drop);
           if (e.triple) {
             if (e.seat === you) hooks.toast('Three of a kind: you must pick from the closed deck');
             else lcBubble(e.seat, 'Three of a kind!');
@@ -144,6 +147,7 @@ export function useTableFx(view: LcView | null, events: LcEvent[], tick: number,
           break;
         }
         case 'pick': {
+          if (e.seat === you && !e.auto && recentLocal('pickAt')) break; // already drawn when you tapped
           const to = e.seat === you ? centerOf(handEl()) : centerOf(seatMinis(e.seat));
           const open = e.from === 'open';
           const src = open ? centerOf(openEl()) : centerOf(deck());

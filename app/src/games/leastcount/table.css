@@ -298,4 +298,4 @@
 @keyframes leastcount-pulse{from{transform:scale(1)}to{transform:scale(1.04)}}
 
 /* a dropped card lifts and fades the moment you tap DROP (before the server answers) */
-.g-leastcount .lc-hc.going{opacity:.25; pointer-events:none; transition:transform .12s ease-out, opacity .12s}
+.g-leastcount .lc-hc.going{opacity:0; pointer-events:none; transition:transform .12s ease-out, opacity .12s}

@@ -14,6 +14,7 @@ import { Icon } from '../../screens/Icon';
 import { LcCard, colorOf, ini, rankOf, rankWord, sortHand } from './cards';
 import { Table, type LcPort, type LcSheet } from './Table';
 import { useTableFx } from './useTableFx';
+import { lcLocal } from './sfx';
 import './table.css';
 
 type Sheet = LcSheet;
@@ -46,6 +47,7 @@ export function LeastCountRoom({ me, code, toast, onExit, onSettings, onTraining
         setTick((t) => t + 1);
       } else if (m.t === 'error' && viewRef.current) {
         setErrN((n) => n + 1); // unlocks the table's buttons at once (no 4 s wait after a refused move)
+        lcLocal.dropAt = 0; lcLocal.pickAt = 0;
         play('error'); buzz(HAP.error); toast(m.message);
       }
     };

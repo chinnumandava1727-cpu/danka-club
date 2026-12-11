@@ -40,6 +40,9 @@ function bubble(seat: number, text: string) {
   b._t = window.setTimeout(() => b.classList.remove('show'), 1700);
 }
 
+/** Your own bet's chips fly the moment you tap; the server's confirmation then doesn't fly them again. */
+const myBet = { at: 0 };
+
 /** Re-render every `ms` so countdowns stay live. */
 function useTicker(ms: number, on = true) {
   const [, force] = useState(0);
@@ -103,6 +106,7 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
           .finally(() => setExporting(false));
       } else if (m.t === 'error' && viewRef.current) {
         setErrN((n) => n + 1); // a refused move unlocks the buttons at once
+        myBet.at = 0;
         play('error'); buzz(HAP.error); toast(m.message);
         if (m.code === 'need_loan' || m.code === 'need_player_loan') setSheet('loan');
       }
@@ -220,12 +224,17 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
           if (e.seat !== you) { bubble(e.seat, e.auto ? 'Shown!' : 'Seen'); play('creak'); }
           else if (e.auto) { play('creak'); buzz(HAP.peek); toast('Your 3 extra Blinds are used up, so your cards are shown'); }
           break;
-        case 'bet':
-          chip(centerOf(seatAvatar(e.seat)), centerOf(document.querySelector(`[data-pile="${e.seat}"]`) ?? potEl()));
-          play('clink', e.amount);
+        case 'bet': {
+          const drawn = e.seat === you && Date.now() - myBet.at < 6000;
+          if (e.seat === you) myBet.at = 0;
+          if (!drawn) {
+            chip(centerOf(seatAvatar(e.seat)), centerOf(document.querySelector(`[data-pile="${e.seat}"]`) ?? potEl()));
+            play('clink', e.amount);
+            if (e.seat === you) buzz(HAP.click);
+          }
           bubble(e.seat, `${BET_LABEL[e.kind]} ${e.amount}`);
-          if (e.seat === you) buzz(HAP.click);
           break;
+        }
         case 'pack': play('thud'); bubble(e.seat, e.reason === 'timeout' ? 'Time up' : 'Pack'); if (e.seat === you) { buzz(HAP.thud); if (e.reason === 'timeout') toast('Time ran out, so you packed'); } break;
         case 'sideshow': {
           play('drum'); buzz(e.from === you || e.to === you ? HAP.drum : HAP.tick);
@@ -683,6 +692,10 @@ function Table({ view, errN, code, client, quality, dealing, dealRound, landed, 
   const bet = (type: 'pack' | 'blind' | 'seen' | 'show' | 'sideshow' | 'see') => {
     if (busy && type !== 'see') return;
     if (type !== 'see') setBusy(true);
+    if (type === 'blind' || type === 'seen') {
+      chip(centerOf(seatAvatar(view.you)), centerOf(document.querySelector(`[data-pile="${view.you}"]`) ?? potEl()));
+      play('clink', type === 'blind' ? 1 : 2); buzz(HAP.click); myBet.at = Date.now();
+    }
     client.act({ type });
   };
 

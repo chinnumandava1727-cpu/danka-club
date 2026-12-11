@@ -31,8 +31,14 @@ const CORS = {
 
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: CORS });
 const err = (code: string, message: string, status: number) => json({ error: code, message }, status);
-const roomStub = (env: Env, code: string) => env.ROOMS.get(env.ROOMS.idFromName(code));
-const lcStub = (env: Env, code: string) => env.LC_ROOMS.get(env.LC_ROOMS.idFromName(code));
+/**
+ * Every room's server is created in Southeast Asia (Singapore). Without this hint a room is created wherever its
+ * creator's phone enters Cloudflare, and Airtel phones in India are often sent to Paris or Marseille: such a room
+ * then lives in Europe and every move of every player goes there and back. Only the first get() of a room uses it.
+ */
+const NEAR_PLAYERS = { locationHint: 'apac-se' } as unknown as DurableObjectNamespaceGetDurableObjectOptions;
+const roomStub = (env: Env, code: string) => env.ROOMS.get(env.ROOMS.idFromName(code), NEAR_PLAYERS);
+const lcStub = (env: Env, code: string) => env.LC_ROOMS.get(env.LC_ROOMS.idFromName(code), NEAR_PLAYERS);
 type Info = { exists: boolean; game?: GameKind } & Record<string, unknown>;
 const infoOf = async (stub: { fetch: (url: string) => Promise<Response> }): Promise<Info> => (await (await stub.fetch('https://room/info')).json()) as Info;
 

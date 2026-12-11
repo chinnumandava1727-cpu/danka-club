@@ -45,6 +45,12 @@ python3 scripts/phone-tests/leastcount_3phones.py http://127.0.0.1:8788/ 4 150  
 python3 scripts/phone-tests/danka_3phones.py 200   # Danka; run wrangler with DEV_ROUND_SECONDS:100 DEV_NEXT_GAME_SECONDS:2
 ```
 Measured on the live site from Bhimavaram (Dec 2026): ~100 ms network round trip, a move confirmed in 115-160 ms.
+Cloudflare logs (Dec 2026, Observability → group by `$workers.event.request.cf.colo`): Jio/Vi phones enter at Singapore
+(~69 ms), but Airtel phones are often sent to Paris/Marseille (~137-234 ms); Mumbai only ~29 ms. Cloudflare serves
+India from Mumbai only on Business plans, so: rooms are pinned to `apac-se` (Singapore) with a location hint in
+`server/src/index.ts` (otherwise a room made via Paris lives in Europe for good), and your own drop, pick and bet are
+animated on tap (`lcLocal` in `games/leastcount/sfx.ts`, `myBet` in `Room.tsx`); the server's confirmation then
+doesn't animate them again. Test at a 400 ms round trip with `lagproxy.mjs 8789 8787 200`.
 
 Dev-only env vars (honoured only when `AUTH_MODE` is `dev`): `DEV_ROUND_SECONDS` (period length; the
 compulsory Well Cut comes at half of it), `DEV_NEXT_GAME_SECONDS`, `DEV_STARTING_COINS`, `DEV_MAX_LOAN`,

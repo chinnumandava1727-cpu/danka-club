@@ -8,8 +8,9 @@ import { play } from '../../lib/sound';
 import { buzz } from '../../lib/haptics';
 import type { Quality } from '../../lib/net';
 import { Icon } from '../../screens/Icon';
-import { LcCard, colorOf, ini, pts, rankLabel, rankOf, rankWord, short, sortHand } from './cards';
-import { LC_HAP, sfx } from './sfx';
+import { centerOf, fly } from '../../lib/fx';
+import { LcCard, colorOf, faceHTML, ini, pts, rankLabel, rankOf, rankWord, short, sortHand } from './cards';
+import { LC_HAP, lcLocal, sfx } from './sfx';
 import type { Banner } from './useTableFx';
 
 /** How the table talks to a game: the live room (server) or Training (local engine). */
@@ -46,6 +47,25 @@ export function Table({ view, port, code, quality, dealing, landed, banner, onSh
   useEffect(() => { if (!busy) return; const t = setTimeout(() => setBusy(false), 4000); return () => clearTimeout(t); }, [busy]);
 
   const act = (a: LcAction) => { if (busy) return; setBusy(true); port.act(a); };
+  // Your own drop and pick are drawn at once (the server's answer arrives 0.1–0.4 s later and only confirms them)
+  const dropNow = () => {
+    if (busy || !sel.length) return;
+    const to = centerOf(document.getElementById('lc-pending'));
+    sel.forEach((c, k) => fly('', faceHTML(c), centerOf(document.querySelector(`#lc-hand [data-card="${c}"]`)), to, 380, { delay: k * 70, arc: 34, spin: k * 9 - 9 }));
+    setTimeout(() => sfx.drop(sel.length), 280);
+    buzz(LC_HAP.drop);
+    lcLocal.dropAt = Date.now();
+    setLeaving(sel); act({ type: 'discard', cards: sel }); setSel([]);
+  };
+  const pickNow = (from: 'closed' | 'open') => {
+    if (busy) return;
+    const open = from === 'open' && !!view.openTop;
+    sfx.pick(open, 0);
+    fly(open ? '' : 'fly-card back', open ? faceHTML(view.openTop!) : '', centerOf(document.getElementById(open ? 'lc-open-pile' : 'lc-deck-pile')), centerOf(document.getElementById('lc-hand')), 420, { arc: 26, s1: 1.2 })
+      .then(() => { sfx.land(); buzz(LC_HAP.pick); });
+    lcLocal.pickAt = Date.now();
+    act({ type: 'pick', from });
+  };
   const tapCard = (c: string) => {
     if (dealing || view.phase !== 'playing' || !meP?.inRound) return;
     const on = !sel.includes(c);
@@ -142,7 +162,7 @@ export function Table({ view, port, code, quality, dealing, landed, banner, onSh
           <div className="lc-pile-col">
             <small className="lc-lbl">CLOSED DECK</small>
             <button id="lc-deck-pile" className={`lc-deck${pickClosed ? ' can' : ''}`} aria-label={pickClosed ? 'Pick from the closed deck' : `Closed deck, ${view.closedCount} cards`}
-              disabled={!pickClosed || busy} onClick={() => act({ type: 'pick', from: 'closed' })}>
+              disabled={!pickClosed || busy} onClick={() => pickNow('closed')}>
               <span id="lc-wild" className={`lc-wild${view.jokerCard && !dealing ? '' : ' ghost'}`} aria-hidden="true">{view.jokerCard && !dealing && <LcCard code={view.jokerCard} size="md" />}</span>
               <i className="dk back" /><i className="dk back" /><i className="dk back" />
               <span className="lc-n num">{view.closedCount}</span>
@@ -159,7 +179,7 @@ export function Table({ view, port, code, quality, dealing, landed, banner, onSh
           <div className="lc-pile-col">
             <small className="lc-lbl">OPEN CARD</small>
             <button id="lc-open-pile" className={`lc-open${pickOpen ? ' can' : ''}${view.mustClosed && myTurn ? ' locked' : ''}`} aria-label={view.openTop ? `Open card ${short(view.openTop)}${pickOpen ? ', tap to take it' : ''}` : 'Open pile'}
-              disabled={!pickOpen || busy} onClick={() => act({ type: 'pick', from: 'open' })}>
+              disabled={!pickOpen || busy} onClick={() => pickNow('open')}>
               {view.openCount > 1 && <i className="under" />}
               {view.openTop && !dealing ? <LcCard code={view.openTop} size="md" wild={!!jr && rankOf(view.openTop) === jr} /> : <div className="lcc md lc-empty" />}
             </button>
@@ -211,13 +231,13 @@ export function Table({ view, port, code, quality, dealing, landed, banner, onSh
             ? <button className="lc-btn gold" disabled={!o.start} onClick={() => { port.start(); buzz(LC_HAP.tick); }}>NEXT ROUND<small>round {view.round + 1}</small></button>
             : <button className="lc-btn gold" disabled>WAITING<small>for the admin</small></button>}
         </>) : myTurn && view.step === 'pick' ? (<>
-          <button className="lc-btn blue" disabled={!pickClosed || busy} onClick={() => act({ type: 'pick', from: 'closed' })}>CLOSED DECK<small className="num">{view.closedCount} cards</small></button>
-          <button className="lc-btn gold" disabled={!pickOpen || busy} onClick={() => act({ type: 'pick', from: 'open' })}>
+          <button className="lc-btn blue" disabled={!pickClosed || busy} onClick={() => pickNow('closed')}>CLOSED DECK<small className="num">{view.closedCount} cards</small></button>
+          <button className="lc-btn gold" disabled={!pickOpen || busy} onClick={() => pickNow('open')}>
             OPEN CARD<small>{view.mustClosed ? 'not after 3 of a kind' : view.openTop ? `${short(view.openTop)} · ${pts(view.openTop, jr)} pt${pts(view.openTop, jr) === 1 ? '' : 's'}` : ''}</small></button>
         </>) : (<>
           <button className={`lc-btn gold lc-under${o.declare ? ' ready' : ''}`} disabled={!o.declare || busy || dealing} onClick={() => { buzz(LC_HAP.under); act({ type: 'declare' }); }}>
             UNDER<small>{o.declare ? `call with ${view.points}` : `at ${view.rules.declareMax} or less`}</small></button>
-          <button className={`lc-btn red lc-drop${willMatch ? ' match' : ''}`} disabled={!o.discard || !sel.length || busy || dealing} onClick={() => { if (busy) return; setLeaving(sel); act({ type: 'discard', cards: sel }); setSel([]); }}>
+          <button className={`lc-btn red lc-drop${willMatch ? ' match' : ''}`} disabled={!o.discard || !sel.length || busy || dealing} onClick={dropNow}>
             {sel.length > 1 ? `DROP ${sel.length}` : 'DROP'}<small>{myTurn ? dropHint : view.phase === 'playing' ? 'wait for your turn' : ''}</small></button>
         </>)}
       </div>

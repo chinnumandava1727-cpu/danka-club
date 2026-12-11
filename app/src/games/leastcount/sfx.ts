@@ -73,3 +73,7 @@ export const sfx = {
     playSample('fan', { takes: 2, vol: 0.6 });
   },
 };
+
+/** Your own move is drawn the moment you tap it; when the server confirms it, its animation is not played again. */
+export const lcLocal = { dropAt: 0, pickAt: 0 };
+export const recentLocal = (k: 'dropAt' | 'pickAt'): boolean => { const ok = Date.now() - lcLocal[k] < 6000; lcLocal[k] = 0; return ok; };
