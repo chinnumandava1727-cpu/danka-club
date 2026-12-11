@@ -30,6 +30,8 @@ export function LeastCountRoom({ me, code, toast, onExit, onSettings, onTraining
   const [quality, setQuality] = useState<{ q: Quality; rtt: number }>({ q: 'good', rtt: 0 });
   const [sheet, setSheet] = useState<Sheet>(null);
   const [tick, setTick] = useState(0);
+  const [errN, setErrN] = useState(0);
+  const lastStart = useRef(0);
   const client = useRef<RoomClient | null>(null);
   const queue = useRef<LcEvent[]>([]);
   const viewRef = useRef<LcView | null>(null);
@@ -43,6 +45,7 @@ export function LeastCountRoom({ me, code, toast, onExit, onSettings, onTraining
         queue.current.push(...m.events);
         setTick((t) => t + 1);
       } else if (m.t === 'error' && viewRef.current) {
+        setErrN((n) => n + 1); // unlocks the table's buttons at once (no 4 s wait after a refused move)
         play('error'); buzz(HAP.error); toast(m.message);
       }
     };
@@ -88,7 +91,8 @@ export function LeastCountRoom({ me, code, toast, onExit, onSettings, onTraining
   });
   const port: LcPort = useMemo(() => ({
     act: (a) => client.current?.lcAct(a),
-    start: () => client.current?.send({ t: 'lc_start' }),
+    // a double tap (or the table button and the result panel's button together) starts the round once
+    start: () => { const t = Date.now(); if (t - lastStart.current < 3000) return; lastStart.current = t; client.current?.send({ t: 'lc_start' }); },
     now: () => client.current?.serverNow() ?? Date.now(),
   }), []);
 
@@ -104,11 +108,13 @@ export function LeastCountRoom({ me, code, toast, onExit, onSettings, onTraining
   }
 
   const send = client.current!;
+  const resultGone = sheet === 'result' && (!view.result || view.phase === 'playing');
+  if (resultGone) queueMicrotask(() => setSheet((s) => (s === 'result' ? null : s)));
   const offlineBanner = status === 'reconnecting' || quality.q === 'offline'
     ? <div className="status-banner">{navigator.onLine ? 'Connection lost. Reconnecting… your seat is held.' : 'No internet. Your seat is held; you will rejoin automatically.'}</div> : null;
   const sheets = (
     <>
-      <div className={`scrim${sheet ? ' on' : ''}`} onClick={() => setSheet(null)} />
+      <div className={`scrim${sheet && !resultGone ? ' on' : ''}`} onClick={() => setSheet(null)} />
       <ResultSheet open={sheet === 'result'} view={view} port={port} onScores={() => setSheet('scores')} onClose={() => setSheet(null)} />
       <ScoresSheet open={sheet === 'scores'} view={view} onClose={() => setSheet(null)} onRules={() => setSheet('rules')} />
       <RulesSheet open={sheet === 'rules'} view={view} onClose={() => setSheet(null)} />
@@ -122,7 +128,7 @@ export function LeastCountRoom({ me, code, toast, onExit, onSettings, onTraining
 
   return (
     <div className="g-leastcount">
-      <LandscapeTable view={view} port={port} code={code} quality={quality.q} dealing={fx.dealing} landed={fx.landed} banner={fx.banner} onSheet={setSheet} onSettings={onSettings} />
+      <LandscapeTable view={view} port={port} errN={errN} code={code} quality={quality.q} dealing={fx.dealing} landed={fx.landed} banner={fx.banner} onSheet={setSheet} onSettings={onSettings} />
       {offlineBanner}
       {sheets}
     </div>

@@ -37,6 +37,15 @@ node server/scripts/sim.mjs   # against the local server; must print ALL CHECKS 
 node server/scripts/sim-lc.mjs   # must print ALL CHECKS PASSED
 ```
 
+Real-phone check (Python Playwright + Chrome): 3 players on 4x-slowed phones through a 150 ms round-trip link,
+joining by code, tapping moves, one 8 s dropout, one timed-out turn; flags any table that stops moving for 40 s:
+```bash
+node scripts/phone-tests/lagproxy.mjs 8788 8787 75 &          # 150 ms round trip in front of wrangler dev (no DEV_BOT_PACE)
+python3 scripts/phone-tests/leastcount_3phones.py http://127.0.0.1:8788/ 4 150   # must end with "stuck": []
+python3 scripts/phone-tests/danka_3phones.py 200   # Danka; run wrangler with DEV_ROUND_SECONDS:100 DEV_NEXT_GAME_SECONDS:2
+```
+Measured on the live site from Bhimavaram (Dec 2026): ~100 ms network round trip, a move confirmed in 115-160 ms.
+
 Dev-only env vars (honoured only when `AUTH_MODE` is `dev`): `DEV_ROUND_SECONDS` (period length; the
 compulsory Well Cut comes at half of it), `DEV_NEXT_GAME_SECONDS`, `DEV_STARTING_COINS`, `DEV_MAX_LOAN`,
 `DEV_BOT_PACE` (Least Count computer players' pauses × this).
@@ -84,6 +93,10 @@ using "Play with computer" against computer players. Check UI changes on screen,
 - 7 cards, 52 + 2 Jokers; drop one card or a same-rank set; pick one card (closed deck or the open pile's top card
   only); matching the open card's rank = no pickup; UNDER only before dropping, at 10 points or less.
 - Never send another player's cards before a declaration; closed-deck pickups are never announced.
+- Room codes carry their game (`gameHint` in `server/src/codes.ts`: letter-position sum mod 8 = 7 → Least Count), so
+  joining asks one room server; old codes fall back to asking every game. A new game needs its own residue.
+- Pop-ups from a finished round (result, knocked out) are cancelled when the next round starts (`later()` in
+  `useTableFx.ts`); the backdrop is never shown without its panel (it once blocked every tap after a quick NEXT ROUND).
 - Turn timer is on by default in new rooms (`game.timerOn = true` in `lcroom.ts`), 30 s a turn; alarm bell last 5 s.
 - Every card is always in exactly one place (tests and `sim-lc.mjs` check all 54, the number joker included).
 

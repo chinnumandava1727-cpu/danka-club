@@ -296,3 +296,6 @@
 .g-leastcount .lc-mine .lc-secs.low{animation-name:leastcount-alarm-av}
 .g-leastcount .lc-status.hurry{background:linear-gradient(135deg,#F0605A,#C0392B); color:#fff; box-shadow:0 6px 20px rgba(231,76,60,.5); animation:leastcount-pulse .5s ease-in-out infinite alternate}
 @keyframes leastcount-pulse{from{transform:scale(1)}to{transform:scale(1.04)}}
+
+/* a dropped card lifts and fades the moment you tap DROP (before the server answers) */
+.g-leastcount .lc-hc.going{opacity:.25; pointer-events:none; transition:transform .12s ease-out, opacity .12s}

@@ -1,5 +1,5 @@
 import { AuthError, authenticate, bearer } from './auth';
-import { generateRoomCode, isValidCode, normaliseCode } from './codes';
+import { gameHint, generateRoomCode, isValidCode, normaliseCode } from './codes';
 import { invitePage } from './invite';
 import { LcRoom } from './lcroom';
 import type { GameKind } from './protocol';
@@ -36,8 +36,15 @@ const lcStub = (env: Env, code: string) => env.LC_ROOMS.get(env.LC_ROOMS.idFromN
 type Info = { exists: boolean; game?: GameKind } & Record<string, unknown>;
 const infoOf = async (stub: { fetch: (url: string) => Promise<Response> }): Promise<Info> => (await (await stub.fetch('https://room/info')).json()) as Info;
 
-/** Which game a code belongs to. Both games are asked at the same time, so joining waits for one lookup, not two. */
+/**
+ * Which game a code belongs to. A Least Count code (see gameHint) asks the Least Count room alone: no wasted wake-up
+ * of an empty Danka room. Otherwise, or when that misses (codes made before the hint), both games are asked at once.
+ */
 async function findRoom(env: Env, code: string): Promise<Info | null> {
+  if (gameHint(code) === 'leastcount') {
+    const lc = await infoOf(lcStub(env, code));
+    if (lc.exists) return { ...lc, game: 'leastcount' };
+  }
   const [danka, lc] = await Promise.all([infoOf(roomStub(env, code)), infoOf(lcStub(env, code))]);
   if (danka.exists) return { ...danka, game: 'danka' };
   return lc.exists ? { ...lc, game: 'leastcount' } : null;
@@ -64,10 +71,9 @@ export default {
         const body = (await req.json().catch(() => ({}))) as { game?: string; seats?: number; bots?: number; limit?: number };
         const game: GameKind = body.game === 'leastcount' ? 'leastcount' : 'danka';
         for (let attempt = 0; attempt < 5; attempt++) {
-          const code = generateRoomCode();
+          const code = generateRoomCode(game);
           if (game === 'leastcount') {
-            // a code is used by one game only
-            if ((await findRoom(env, code)) !== null) continue;
+            // the code's hint marks it as Least Count; a taken code answers 409 and another is drawn
             const res = await lcStub(env, code).fetch('https://room/init', {
               method: 'POST',
               body: JSON.stringify({ code, uid: me.uid, name: me.name, seats: Number(body.seats) || 6, bots: Math.max(0, Math.min(5, Math.floor(Number(body.bots) || 0))), limit: Number(body.limit) || undefined }),

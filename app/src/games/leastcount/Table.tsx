@@ -23,12 +23,12 @@ export interface LcPort {
 
 export type LcSheet = null | 'result' | 'scores' | 'admin' | 'leave' | 'rules';
 
-export function Table({ view, port, code, quality, dealing, landed, banner, onSheet, onSettings, training = false, children }: {
-  view: LcView; port: LcPort; code?: string; quality?: Quality; dealing: boolean; landed: number; banner: Banner;
+export function Table({ view, port, code, quality, dealing, landed, banner, onSheet, onSettings, training = false, children, errN = 0 }: {
+  errN?: number; view: LcView; port: LcPort; code?: string; quality?: Quality; dealing: boolean; landed: number; banner: Banner;
   onSheet: (s: LcSheet) => void; onSettings?: () => void; training?: boolean; children?: ReactNode;
 }) {
   const [, force] = useState(0);
-  useEffect(() => { if (!view.deadline) return; const t = setInterval(() => force((x) => x + 1), 1000); return () => clearInterval(t); }, [view.deadline]);
+  useEffect(() => { if (!view.deadline) return; const t = setInterval(() => force((x) => x + 1), 500); return () => clearInterval(t); }, [view.deadline]);
   const you = view.you, n = view.players.length;
   const meP = view.players[you];
   const o = view.options;
@@ -37,8 +37,10 @@ export function Table({ view, port, code, quality, dealing, landed, banner, onSh
   const hand = useMemo(() => sortHand(view.hand, jr), [view.hand, jr]);
   const [sel, setSel] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  /** cards just sent to the server: lifted and faded at once so the tap feels instant; the server's state removes them */
+  const [leaving, setLeaving] = useState<string[]>([]);
   // a fresh state clears the tap lock; a changed hand or a new step clears the selection
-  useEffect(() => { setBusy(false); }, [view]);
+  useEffect(() => { setBusy(false); setLeaving([]); }, [view, errN]);
   useEffect(() => { setSel((s) => s.filter((c) => view.hand.includes(c))); }, [view.hand]);
   useEffect(() => { if (view.step !== 'discard') setSel([]); }, [view.step, view.turn]);
   useEffect(() => { if (!busy) return; const t = setTimeout(() => setBusy(false), 4000); return () => clearTimeout(t); }, [busy]);
@@ -190,10 +192,10 @@ export function Table({ view, port, code, quality, dealing, landed, banner, onSh
         {view.phase === 'playing' && meP?.inRound && hand.map((c, k) => {
           const x = (k - mid) * step, rot = (k - mid) * 2.2, y = Math.abs(k - mid) * Math.abs(k - mid) * 1.1;
           const shown = !dealing || k < landed;
-          const on = sel.includes(c);
+          const on = sel.includes(c), going = leaving.includes(c);
           return (
-            <button key={c} data-card={c} className={`lc-hc${on ? ' sel' : ''}${shown ? '' : ' hidden'}${selRank && rankOf(c) === selRank && !on ? ' same' : ''}`}
-              style={{ transform: `translateX(${x}px) translateY(${on ? -22 : y}px) rotate(${rot}deg)`, zIndex: k + 1 }}
+            <button key={c} data-card={c} className={`lc-hc${on ? ' sel' : ''}${going ? ' going' : ''}${shown ? '' : ' hidden'}${selRank && rankOf(c) === selRank && !on ? ' same' : ''}`}
+              style={{ transform: `translateX(${x}px) translateY(${going ? -46 : on ? -22 : y}px) rotate(${rot}deg)`, zIndex: k + 1 }}
               aria-pressed={on} aria-label={`${short(c)}, ${pts(c, jr)} point${pts(c, jr) === 1 ? '' : 's'}`} onClick={() => tapCard(c)}>
               {dealing ? <div className="lcc lg"><div className="bk back" /></div> : <LcCard code={c} size="lg" wild={!!jr && rankOf(c) === jr} />}
             </button>
@@ -215,7 +217,7 @@ export function Table({ view, port, code, quality, dealing, landed, banner, onSh
         </>) : (<>
           <button className={`lc-btn gold lc-under${o.declare ? ' ready' : ''}`} disabled={!o.declare || busy || dealing} onClick={() => { buzz(LC_HAP.under); act({ type: 'declare' }); }}>
             UNDER<small>{o.declare ? `call with ${view.points}` : `at ${view.rules.declareMax} or less`}</small></button>
-          <button className={`lc-btn red lc-drop${willMatch ? ' match' : ''}`} disabled={!o.discard || !sel.length || busy || dealing} onClick={() => { act({ type: 'discard', cards: sel }); setSel([]); }}>
+          <button className={`lc-btn red lc-drop${willMatch ? ' match' : ''}`} disabled={!o.discard || !sel.length || busy || dealing} onClick={() => { if (busy) return; setLeaving(sel); act({ type: 'discard', cards: sel }); setSel([]); }}>
             {sel.length > 1 ? `DROP ${sel.length}` : 'DROP'}<small>{myTurn ? dropHint : view.phase === 'playing' ? 'wait for your turn' : ''}</small></button>
         </>)}
       </div>

@@ -72,6 +72,7 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
   const [verify, setVerify] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [tick, setTick] = useState(0);
+  const [errN, setErrN] = useState(0);
   const [quality, setQuality] = useState<{ q: Quality; rtt: number }>({ q: 'good', rtt: 0 });
   const client = useRef<RoomClient | null>(null);
   const queue = useRef<GameEvent[]>([]);
@@ -101,6 +102,7 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
           .catch(() => toast('Could not make the PDF. Try again.'))
           .finally(() => setExporting(false));
       } else if (m.t === 'error' && viewRef.current) {
+        setErrN((n) => n + 1); // a refused move unlocks the buttons at once
         play('error'); buzz(HAP.error); toast(m.message);
         if (m.code === 'need_loan' || m.code === 'need_player_loan') setSheet('loan');
       }
@@ -376,7 +378,7 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
 
   return (
     <>
-      <Table view={view} code={code} client={send} quality={quality} dealing={dealing} dealRound={dealRound} landed={landed} frozen={frozen} onSheet={setSheet} onReact={setReactTo} onSettings={onSettings} />
+      <Table view={view} errN={errN} code={code} client={send} quality={quality} dealing={dealing} dealRound={dealRound} landed={landed} frozen={frozen} onSheet={setSheet} onReact={setReactTo} onSettings={onSettings} />
       {offlineBanner}
       {banner && <div key={banner.title + banner.sub} className={`big-banner ${banner.kind}`} role="status"><b>{banner.title}</b><span>{banner.sub}</span></div>}
       <ShowOverlay view={view} on={showing} />
@@ -656,7 +658,7 @@ function AdminSheet({ open, view, client, exporting, onExport, onClose }: { open
 
 /* ================= TABLE ================= */
 
-function Table({ view, code, client, quality, dealing, dealRound, landed, frozen, onSheet, onReact, onSettings }: { view: PlayerView; code: string; client: RoomClient; quality: { q: Quality; rtt: number }; dealing: boolean; dealRound: { r: number; of: number } | null; landed: number; frozen: Frozen; onSheet: (s: Sheet) => void; onReact: (seat: number) => void; onSettings: () => void }) {
+function Table({ view, errN, code, client, quality, dealing, dealRound, landed, frozen, onSheet, onReact, onSettings }: { view: PlayerView; errN: number; code: string; client: RoomClient; quality: { q: Quality; rtt: number }; dealing: boolean; dealRound: { r: number; of: number } | null; landed: number; frozen: Frozen; onSheet: (s: Sheet) => void; onReact: (seat: number) => void; onSettings: () => void }) {
   useTicker(1000);
   const H = useTableFrame();
   const you = view.you, n = view.players.length;
@@ -676,7 +678,7 @@ function Table({ view, code, client, quality, dealing, dealRound, landed, frozen
 
   // Lock the bet buttons from the tap until the server confirms, so a double tap can't send two bets.
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setBusy(false); }, [view]);
+  useEffect(() => { setBusy(false); }, [view, errN]);
   useEffect(() => { if (!busy) return; const t = setTimeout(() => setBusy(false), 4000); return () => clearTimeout(t); }, [busy]);
   const bet = (type: 'pack' | 'blind' | 'seen' | 'show' | 'sideshow' | 'see') => {
     if (busy && type !== 'see') return;

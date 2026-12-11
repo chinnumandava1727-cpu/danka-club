@@ -49,9 +49,16 @@ export function useTableFx(view: LcView | null, events: LcEvent[], tick: number,
   const [banner, setBanner] = useState<Banner>(null);
   const bannerTimer = useRef(0);
   const dealingRef = useRef(false);
+  /** result / knocked-out / tournament-end pop-ups waiting to show; dropped when a new round starts so nothing from
+   *  the old round can open over the new table */
+  const roundTimers = useRef<number[]>([]);
+  const later = (fn: () => void, ms: number) => { roundTimers.current.push(window.setTimeout(fn, ms)); };
   dealingRef.current = dealing;
 
-  useEffect(() => { loadLcSounds(); }, []);
+  // card sounds load just after the table is up, so they never compete with joining on a slow connection
+  useEffect(() => { const t = setTimeout(loadLcSounds, 1200); return () => clearTimeout(t); }, []);
+
+  useEffect(() => () => roundTimers.current.forEach(clearTimeout), []);
 
   const showBanner = (b: NonNullable<Banner>, ms = 2400) => {
     setBanner(b);
@@ -77,6 +84,7 @@ export function useTableFx(view: LcView | null, events: LcEvent[], tick: number,
         case 'timer': hooks.toast(`The admin switched the turn timer ${e.on ? `on (${v.rules.turnSeconds} s)` : 'off'}`); break;
         case 'call_off': hooks.toast('The admin called off the tournament. It ends after this round.'); break;
         case 'round':
+          roundTimers.current.forEach(clearTimeout); roundTimers.current = [];
           hooks.onRound();
           sfx.round();
           buzz(LC_HAP.tick);
@@ -153,15 +161,15 @@ export function useTableFx(view: LcView | null, events: LcEvent[], tick: number,
         }
         case 'result': {
           const ok = e.success;
-          setTimeout(() => {
+          later(() => {
             if (ok) { play('fanfare', true); buzz(e.caller === you ? LC_HAP.win : LC_HAP.tick); burst(centerOf(seatAvatar(e.caller)), ['#F4B63F', '#FFF3D6', '#E9D5A1', '#C8963E'], 24); }
             else { play('lose'); buzz(LC_HAP.lose); }
             hooks.onResult();
           }, settings.reduce ? 600 : 2000);
           break;
         }
-        case 'out': setTimeout(() => hooks.toast(e.seat === you ? `You are out: ${e.total} points reached the limit` : `${v.players[e.seat]?.name} is out with ${e.total} points`), 2600); break;
-        case 'ended': setTimeout(() => { play('fanfare', true); buzz(LC_HAP.win); }, 2400); break;
+        case 'out': later(() => hooks.toast(e.seat === you ? `You are out: ${e.total} points reached the limit` : `${v.players[e.seat]?.name} is out with ${e.total} points`), 2600); break;
+        case 'ended': later(() => { play('fanfare', true); buzz(LC_HAP.win); }, 2400); break;
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

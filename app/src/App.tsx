@@ -7,6 +7,12 @@ import { applySettings } from './lib/settings';
 import { Room } from './screens/Room';
 // Least Count loads only when someone opens a Least Count room, so Danka players download nothing extra.
 const LeastCountRoom = lazy(() => import('./games/leastcount/LeastCount').then((m) => ({ default: m.LeastCountRoom })));
+// Fetch the Least Count screens in the background once the app is idle, so entering a room never waits for them.
+const preloadLc = () => { import('./games/leastcount/LeastCount').catch(() => {}); };
+if (typeof window !== 'undefined') {
+  const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+  window.addEventListener('load', () => (ric ? ric(preloadLc, { timeout: 4000 }) : setTimeout(preloadLc, 2500)), { once: true });
+}
 const LeastCountTraining = lazy(() => import('./games/leastcount/Training').then((m) => ({ default: m.Training })));
 import { SettingsSheet } from './screens/SettingsSheet';
 import { Icon } from './screens/Icon';
