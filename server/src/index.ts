@@ -4,13 +4,16 @@ import { invitePage } from './invite';
 import { LcRoom } from './lcroom';
 import type { GameKind } from './protocol';
 import { Room } from './room';
+import { Stats, readSummary, report, statsPage, type StatHit } from './stats';
 
-export { LcRoom, Room };
+export { LcRoom, Room, Stats };
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
   /** Least Count rooms: one Durable Object per room code, separate from Danka rooms. */
   LC_ROOMS: DurableObjectNamespace<LcRoom>;
+  /** One usage counter for the whole app (daily counts; see stats.ts and the /stats page). */
+  STATS: DurableObjectNamespace<Stats>;
   ASSETS: Fetcher;
   AUTH_MODE: string;
   FIREBASE_PROJECT_ID: string;
@@ -57,7 +60,7 @@ async function findRoom(env: Env, code: string): Promise<Info | null> {
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     const parts = url.pathname.split('/').filter(Boolean);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
@@ -69,6 +72,12 @@ export default {
         return new Response(invitePage(isValidCode(code) ? code : null), { headers: { 'content-type': 'text/html; charset=utf-8' } });
       }
 
+      // Usage numbers (counts only): /stats
+      if (parts[0] === 'stats' && parts.length === 1 && req.method === 'GET') {
+        const page = statsPage(await readSummary(env));
+        return new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+      }
+
       if (parts[0] !== 'api') return env.ASSETS ? env.ASSETS.fetch(req) : new Response('DANKA CLUB room server', { headers: CORS });
 
       // POST /api/rooms  { game, seats, bots, limit }  → { code, game }   (bots = computer players to seat at once)
@@ -76,6 +85,11 @@ export default {
         const me = await authenticate(bearer(req), env);
         const body = (await req.json().catch(() => ({}))) as { game?: string; seats?: number; bots?: number; limit?: number };
         const game: GameKind = body.game === 'leastcount' ? 'leastcount' : 'danka';
+        const created = () => {
+          const hits: StatHit[] = [{ game, metric: 'rooms_created' }, { game, metric: 'joins', uid: me.uid }];
+          if ((Number(body.bots) || 0) > 0) hits.push({ game, metric: 'rooms_vs_computer' });
+          ctx.waitUntil(report(env, hits));
+        };
         for (let attempt = 0; attempt < 5; attempt++) {
           const code = generateRoomCode(game);
           if (game === 'leastcount') {
@@ -85,6 +99,7 @@ export default {
               body: JSON.stringify({ code, uid: me.uid, name: me.name, seats: Number(body.seats) || 6, bots: Math.max(0, Math.min(5, Math.floor(Number(body.bots) || 0))), limit: Number(body.limit) || undefined }),
             });
             if (res.status === 409) continue;
+            created();
             return json({ code, game, joinUrl: `${url.origin}/j/${code}` }, 201);
           }
           // Danka rooms are created exactly as before Least Count (no extra lookup); a Least Count room checks both games
@@ -93,6 +108,7 @@ export default {
             body: JSON.stringify({ code, uid: me.uid, name: me.name, seats: Number(body.seats) || 7, bots: Math.max(0, Math.min(9, Math.floor(Number(body.bots) || 0))) }),
           });
           if (res.status === 409) continue; // code already taken: try another
+          created();
           return json({ code, game, joinUrl: `${url.origin}/j/${code}` }, 201);
         }
         return err('code_unavailable', 'Could not create a room. Try again.', 503);

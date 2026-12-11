@@ -8,6 +8,7 @@ import {
 import { ROOM_TTL_MS } from './codes';
 import { CLOSE, THROWABLES, type ClientMsg, type ServerMsg } from './protocol';
 import type { Env } from './index';
+import { dankaHits, report } from './stats';
 
 interface Saved {
   game: State;
@@ -343,6 +344,7 @@ export class Room extends DurableObject<Env> {
     await this.persist();
     await this.scheduleAlarm();
     this.broadcastState(events);
+    void report(this.env, dankaHits(events, s.game)); // usage counter: after the players got the move, never awaited
   }
 
   /** §4 A fresh 52-card deck, shuffled here with unbiased crypto randomness. The fingerprint is published first. */

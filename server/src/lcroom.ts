@@ -7,6 +7,7 @@ import {
 import { ROOM_TTL_MS } from './codes';
 import { CLOSE, THROWABLES, type ClientMsg, type ServerMsg } from './protocol';
 import type { Env } from './index';
+import { lcHits, report } from './stats';
 
 interface Saved {
   game: LcState;
@@ -269,6 +270,7 @@ export class LcRoom extends DurableObject<Env> {
       const me = ws.deserializeAttachment() as Attachment | null;
       if (me) this.send(ws, { t: 'lc_state', seq: s.seq, code: s.code, view: lcViewFor(s.game, me.uid), events });
     }
+    void report(this.env, lcHits(events, s.game)); // usage counter: after the players got the move, never awaited
   }
 
   private async scheduleAlarm(): Promise<void> {
