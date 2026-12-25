@@ -132,7 +132,7 @@ button.chip-tag b{color:var(--ivory)}
   background:linear-gradient(180deg,#7E1D24 0%,#B5322F 14%,#C9682A 30%,#C9922A 42%,#C9922A 58%,#C9682A 70%,#B5322F 86%,#7E1D24 100%)}
 .cb-ticks{position:absolute; inset:0; border-radius:11px; background:repeating-linear-gradient(180deg, transparent 0 calc(10% - 1px), rgba(0,0,0,.28) calc(10% - 1px) 10%)}
 .cb-zone{position:absolute; left:0; right:0; top:50%; transform:translateY(-50%); opacity:0; transition:opacity .25s; z-index:1;
-  background:linear-gradient(90deg,#1F8F52,#2FBF71 45%,#5BE39A 55%,#2FBF71 65%,#1F8F52); box-shadow:0 0 16px rgba(47,191,113,.9)}
+  background:linear-gradient(90deg,#A8701C,#FFE27A 45%,#FFFFFF 55%,#FFE27A 65%,#A8701C); box-shadow:0 0 16px rgba(255,214,90,.95)}
 .cb-zone.show{opacity:1}
 .cb-mid{position:absolute; left:-2px; right:-2px; top:50%; height:2px; transform:translateY(-50%); z-index:2; background:rgba(255,232,170,.95); box-shadow:0 0 8px rgba(244,163,0,.9)}
 .cb-mid::before,.cb-mid::after{content:''; position:absolute; top:50%; width:8px; height:8px; background:#FFE7A3; transform:translateY(-50%) rotate(45deg); box-shadow:0 0 6px var(--marigold)}

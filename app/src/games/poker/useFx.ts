@@ -79,7 +79,7 @@ export function useFx(view: PkView | null, events: PkEvent[], tick: number, hook
         e.order.concat(e.order).forEach((s, k) => later(() => {
           const me = s === you, to = me ? centerOf(el('pk-hole')) : seatPt(s);
           snd.deal(panOf(to?.x));
-          void fly('', cardHTML(null, me ? 58 : 26, 'blue'), from, to && { x: to.x + (me ? (k >= e.order.length ? 16 : -16) : 0), y: to.y }, fast ? 60 : 260, { arc: 18, spin: 180 }).then(() => { setHoles(k + 1); if (me) { buzz(HAPK.dealt); if (k >= e.order.length) snd.fan(); } });
+          void fly('', cardHTML(null, me ? 58 : 26), from, to && { x: to.x + (me ? (k >= e.order.length ? 16 : -16) : 0), y: to.y }, fast ? 60 : 260, { arc: 18, spin: 180 }).then(() => { setHoles(k + 1); if (me) { buzz(HAPK.dealt); if (k >= e.order.length) snd.fan(); } });
         }, lead + k * per));
         t = lead + e.order.length * 2 * per + 320;
         later(() => setHoles(null), t);
@@ -88,7 +88,7 @@ export function useFx(view: PkView | null, events: PkEvent[], tick: number, hook
       case 'act': {
         const p = seatPt(e.seat), pan = panOf(p?.x), drawn = e.seat === you && !e.auto && mine();
         if (e.act === 'fold') {
-          if (!drawn) { snd.fold(pan, 0.8); const c = centerOf(el('pk-pot')); for (let k = 0; k < 2; k++) void fly('', cardHTML(null, e.seat === you ? 50 : 26, 'blue'), e.seat === you ? centerOf(el('pk-hole')) : p, c, 380, { delay: k * 50, arc: 26, spin: 200 + k * 60, s1: 0.5 }); }
+          if (!drawn) { snd.fold(pan, 0.8); const c = centerOf(el('pk-pot')); for (let k = 0; k < 2; k++) void fly('', cardHTML(null, e.seat === you ? 50 : 26), e.seat === you ? centerOf(el('pk-hole')) : p, c, 380, { delay: k * 50, arc: 26, spin: 200 + k * 60, s1: 0.5 }); }
           if (e.auto && e.seat === you) hooks.toast('Time up: you folded');
         } else if (e.act === 'check') { if (!drawn) snd.knock(pan); if (e.seat !== you) seatAvatar(e.seat)?.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(4px)' }, { transform: 'translateY(0)' }, { transform: 'translateY(4px)' }, { transform: 'translateY(0)' }], { duration: 300 }); if (e.auto && e.seat === you) hooks.toast('Time up: you checked'); }
         else {

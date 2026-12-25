@@ -3,7 +3,7 @@
 // The rules:
 //  1. A game's styles (app/src/games/<id>/*.css) only style that game: every selector starts with `.g-<id>`
 //     (the game's root element) or `#app.g-<id>-frame` (its table frame), and its animations are named `<id>-…`.
-//  2. Shared styles (styles.css, extra.css, games.css) never style a game's root, and Danka's table styles
+//  2. Shared styles (styles.css, extra.css, games.css, looks.css, stage.css) never style a game's root, and Danka's table styles
 //     (casino.css) only apply inside Danka's frame (`.casino`).
 //  3. A game's code never imports another game's code (or Danka's table screen); shared code (lib/, screens/)
 //     never imports a game. Only App.tsx may load a game, to show it.
@@ -92,7 +92,7 @@ for (const id of games) {
 }
 
 /* ---------- 2. shared styles never style a game; Danka's table styles stay in Danka's frame ---------- */
-for (const f of ['styles.css', 'extra.css', 'games.css', 'casino.css']) {
+for (const f of ['styles.css', 'extra.css', 'games.css', 'looks.css', 'stage.css', 'casino.css']) {
   const file = join(APP, f);
   if (!existsSync(file)) continue;
   const { selectors } = parseCss(readFileSync(file, 'utf8'));

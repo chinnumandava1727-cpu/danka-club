@@ -23,7 +23,8 @@ working, tested results, not code walkthroughs).
 | `server` | Cloudflare Worker + one Durable Object per room: `src/room.ts` (Danka: WebSocket hibernation, alarms, SQLite `ledger` and `settlements_v2`) and `src/lcroom.ts` (Least Count). `src/index.ts` routes a code to its game: the code's hint picks the one room server to ask; the other game is asked only if that misses (never both at once: that slowed every Danka join). `src/protocol.ts` message types. `src/stats.ts`: one `Stats` Durable Object with daily usage counts (rooms made/started, games/rounds, unique players as hashes), reported by rooms after each broadcast and never awaited; page at `/stats`. `scripts/sim.mjs` 7-player Danka simulation; `scripts/sim-lc.mjs` Least Count tournament check. |
 | `app/src/games/<id>/` | One folder per game after Danka (Least Count: `games/leastcount/`: `Table.tsx` sideways table, `LeastCount.tsx` room, lobby, sheets, `Training.tsx` guided lesson, `useTableFx.ts` animations, sounds, timer, `table.css` scoped to `.g-leastcount`). Lazy-loaded. Its sideways frame comes from `useLandscapeFrame` in `app/src/lib/tableFrame.ts` (412 px high, turns 90° on an upright phone). |
 | Rummy and Poker | Engines `packages/engine/src/rummy.ts`, `poker.ts`; rooms `server/src/rmroom.ts`, `pkroom.ts` on the shared base `gameroom.ts`; screens `app/src/games/rummy/`, `games/poker/`; shared kit `app/src/kit/` (cards, seats, panels, sounds + announcer `sound.ts`, voice chat `voice.ts`, coach, celebration, `useRoom.ts`). **Build new games on the kit and `gameroom.ts`.** |
-| `scripts/art` | Makes our own pictures (Blender via `bpy`) and sounds (numpy) into `app/public/art`, `app/public/sfx/kit`. |
+| `scripts/art` | Makes our pictures and sounds. `cloth.py` (printed cloths) → `looks.sh`/`table.py` (Blender tables, 5 designs × rummy, poker, danka; Least Count uses Rummy's) · `deck.py <look>` (5 decks; court pictures and backs come from OpenArt) · `coins.py` (metal coins, `chips.webp`) · `export.py` (writes `app/public/art`) · `home.py` (first-page covers) · `sfx.py`. Source pictures and paths are on the machine that ran them, not in the repo. |
+| `app/src/lib/looks.ts`, `looks.css`, `stage.css`, `screens/LookPicker.tsx`, `screens/Stage.tsx` | **Table & cards**: each player picks 1 of 5 tables and 1 of 5 decks, on their own phone, for every game (`openLooks()`). Theme colours are CSS variables (`--acc`, `--glow`, `--ink`…) set by `data-table`; use them, not fixed golds. `Stage` = the light on the player whose turn it is, and score bars. |
 | `app` | React 18 + Vite web app, served by the Worker as static assets. `src/screens/Room.tsx` is the table, waiting room, Placecut and admin screens. `src/casino.css` is the upright "Classic Casino" table, laid out in a fixed 430px-wide frame (`src/lib/tableFrame.ts`) that is scaled to the phone. |
 
 ## Commands
@@ -94,6 +95,16 @@ using "Play with computer" against computer players. Check UI changes on screen,
 - Reference apps (Least Count Rush, Ace2Three) are for look, sound and layout only; never copy their rules.
 - Class names inside kit components must not match old global ones in `styles.css` (`.me`, `.ready`, `.seat`…).
 
+## Look and feel (Rc, Dec 2026)
+
+- Modern high-roller lounge: clean, dark, metal and light. **Not old royal style** (no turbans, palaces, paisley, flowery carpet).
+- Tables are flat, wide and fill the screen; slim rail; seats sit on the rail. Cards have clearly rounded corners (21/180 of the width).
+- Coins are smooth metal with enamel, never flat dots. Player pictures (`kit/avatar.tsx`, 12) are used in all four games.
+- Never put a shared element's class where an old global one exists (`.me` hid a picture once).
+- Whoever the table waits for in Danka (deal, Well Cut, one-card choice) is called until they act: long buzz, bell, voice
+  (`duty` in `Room.tsx`), plus the DEAL CARDS button. iPhones cannot vibrate from a web page, so sound and the button matter.
+- Recorded voice lines: `app/public/sfx/voice` (ElevenLabs, voice "Chiranth C"); bell and coins in `sfx/kit`.
+
 ## Least Count rules that must hold
 
 - Rules are in README "Least Count". Only TWO local changes from the reference: exactly three of a kind must pick from
@@ -132,7 +143,6 @@ and the opening coin), update the README house rules, run all the checks, then p
 
 - Voice chat is live in Rummy and Poker only (WebRTC phone to phone). Waiting on Rc for a Cloudflare TURN key
   (secrets `TURN_KEY_ID`, `TURN_KEY_TOKEN`) so it also connects on strict mobile networks; then bring it to Danka and Least Count.
-- Announcer uses the phone's voice until the ElevenLabs recordings can be downloaded (see `kit/sound.ts` `RECORDED`).
 - Danka and Least Count rooms still send a leaver's `uid` to the other phones in the `left` event; strip it as `gameroom.ts` does.
 - Android app (Capacitor) and Google sign-in (`AUTH_MODE: firebase`): deferred.
 - Question for Rc: should a call-off wait for a queued Well Cut sequence to be played?

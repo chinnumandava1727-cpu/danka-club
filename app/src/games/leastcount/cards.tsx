@@ -1,5 +1,5 @@
 // Least Count card helpers: values, names, sorting, and how a card is drawn on this game's table.
-import { CardFace } from '../../lib/cards';
+import { CardFace, cell } from '../../lib/cards';
 
 export const COLORS = ['#F4A300', '#81B29A', '#E07A5F', '#F2CC8F', '#B8A1D9', '#6FB7E0'];
 export const colorOf = (i: number) => COLORS[i % COLORS.length];
@@ -31,7 +31,7 @@ export function LcCard({ code, size = 'md', className = '', wild = false }: { co
   return (
     <div className={`lcc ${size} ${className}${wild ? ' wild' : ''}`}>
       {isJoker(code)
-        ? <div className="cf jkr" aria-label="Joker"><span className="jk-star">★</span><span className="jk-word">JOKER</span><span className="jk-zero">0</span></div>
+        ? <div className="cf jkr" style={cell(0, 4)} aria-label="Joker"><span className="jk-star">★</span><span className="jk-word">JOKER</span><span className="jk-zero">0</span></div>
         : <CardFace code={code} />}
       {wild && <span className="wild-0" aria-label="number joker, 0 points">0</span>}
     </div>
@@ -46,9 +46,9 @@ const SUIT_PATH = [
   '<circle cx="50" cy="27" r="19"/><circle cx="26" cy="57" r="19"/><circle cx="74" cy="57" r="19"/><circle cx="50" cy="50" r="12"/><path d="M45 52c0 22-4 33-13 44h36c-9-11-13-22-13-44z"/>',
 ];
 export function faceHTML(c: string): string {
-  if (isJoker(c)) return '<div class="g-leastcount"><div class="lcc sm"><div class="cf jkr"><span class="jk-star">★</span><span class="jk-word">JOKER</span><span class="jk-zero">0</span></div></div></div>';
+  if (isJoker(c)) return '<div class="g-leastcount"><div class="lcc sm"><div class="cf jkr" style="--c:0;--r:4"><span class="jk-star">★</span><span class="jk-word">JOKER</span><span class="jk-zero">0</span></div></div></div>';
   const s = 'shdc'.indexOf(c.slice(-1));
   const r = rankOf(c) === 'T' ? '10' : rankOf(c);
   const svg = `<svg class="suit" viewBox="0 0 100 100">${SUIT_PATH[s]}</svg>`;
-  return `<div class="g-leastcount"><div class="lcc sm"><div class="cf ${['s-sp', 's-ht', 's-di', 's-cl'][s]}"><span class="cr">${r}</span><span class="cs">${svg}</span><span class="cbig">${svg}</span></div></div></div>`;
+  return `<div class="g-leastcount"><div class="lcc sm"><div class="cf ${['s-sp', 's-ht', 's-di', 's-cl'][s]}" style="--c:${'A23456789TJQK'.indexOf(rankOf(c))};--r:${s}"><span class="cr">${r}</span><span class="cs">${svg}</span><span class="cbig">${svg}</span></div></div></div>`;
 }

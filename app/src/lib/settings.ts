@@ -7,17 +7,23 @@ export interface Settings {
   intensity: number;
   four: boolean;
   warn: boolean;
-  theme: 'godavari' | 'maroon';
+  /** The chosen table and card design (lib/looks.ts); empty = each game's own. */
+  table: string;
+  deck: string;
   reduce: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { sound: true, vol: 0.7, haptics: true, announcer: true, intensity: 1, four: false, warn: true, theme: 'godavari', reduce: false };
+export const DEFAULT_SETTINGS: Settings = { sound: true, vol: 0.7, haptics: true, announcer: true, intensity: 1, four: false, warn: true, table: '', deck: '', reduce: false };
 
 function load(): Settings {
   const s = { ...DEFAULT_SETTINGS };
   try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) s.reduce = true; } catch { /* ignore */ }
-  try { Object.assign(s, JSON.parse(localStorage.getItem('danka-settings') || '{}')); } catch { /* ignore */ }
-  if ((s.theme as string) === 'green') s.theme = 'godavari'; // green tables were retired (Dec 2026)
+  try {
+    const old = JSON.parse(localStorage.getItem('danka-settings') || '{}');
+    if (old.theme === 'maroon' && old.table === undefined) old.table = 'maroon'; // chosen before the five designs (Dec 2026)
+    delete old.theme;
+    Object.assign(s, old);
+  } catch { /* ignore */ }
   return s;
 }
 
@@ -32,7 +38,6 @@ export function saveSettings(next: Partial<Settings>): Settings {
 }
 
 export function applySettings(): void {
-  document.documentElement.dataset.table = settings.theme;
   const app = document.getElementById('app');
   app?.classList.toggle('four', settings.four);
   app?.classList.toggle('reduce', settings.reduce);

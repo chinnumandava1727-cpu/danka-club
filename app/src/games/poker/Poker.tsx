@@ -7,6 +7,7 @@ import { play } from '../../lib/sound';
 import type { ToastFn } from '../../App';
 import { Avatar } from '../../kit/avatar';
 import { Card, preloadArt } from '../../kit/cards';
+import { openLooks, tableArt } from '../../lib/looks';
 import { say, snd } from '../../kit/sound';
 import { EmoDefs, NetBanner, Panel, WaitingRoom, fmt } from '../../kit/ui';
 import { useRoom } from '../../kit/useRoom';
@@ -23,7 +24,7 @@ export function PokerRoom({ me, code, toast, onExit, onSettings, onTraining }: {
   const [sheet, setSheet] = useState<PkSheet>(null);
   const [done, setDone] = useState(false);
   const [art, setArt] = useState(false);
-  useEffect(() => { void preloadArt('/art/poker-table.webp', '/art/chips.webp').then(() => setArt(true)); const t = setTimeout(() => setArt(true), 6000); return () => clearTimeout(t); }, []);
+  useEffect(() => { void preloadArt(tableArt('poker'), '/art/chips.webp').then(() => setArt(true)); const t = setTimeout(() => setArt(true), 6000); return () => clearTimeout(t); }, []);
   const fx = useFx(view, room.events, room.tick, { toast, onHand: () => setDone(false), onEnd: () => setDone(true) });
   useEffect(() => { if (view?.phase !== 'ended') return; const t = setTimeout(() => setDone(true), 8000); return () => clearTimeout(t); }, [view?.phase]);
   useEffect(() => { if (view?.phase === 'lobby') { setDone(false); setSheet(null); } }, [view?.phase]);
@@ -115,6 +116,7 @@ function HostPanel({ open, view, client, onClose, onSettings }: { open: boolean;
     <Panel open={open} title="Host controls" onClose={onClose}>
       <div className="k-host">
         {view.mode === 'ring' && seated < view.tableSize && view.phase !== 'ended' && <button className="k-btn dark" onClick={() => { client.send({ t: 'add_bot' }); onClose(); }}>Add a computer player</button>}
+        <button className="k-btn gold" onClick={() => { onClose(); openLooks(); }}>Table &amp; cards</button>
         <button className="k-btn dark" onClick={() => { onClose(); onSettings(); }}>Sound, vibration and announcer</button>
         <div className="rm">{view.players.map((p, i) => i !== view.you && !p.left && <button key={p.key} className={`k-btn ${sure === i ? 'red' : 'dark'}`} onClick={() => { if (sure === i) { client.send({ t: 'remove_bot', seat: i }); onClose(); } else setSure(i); }}>{sure === i ? `Remove ${p.name}?` : `Remove ${p.name}`}</button>)}</div>
         {view.phase !== 'ended' && <button className={`k-btn ${sure === 'off' ? 'red' : 'dark'}`} disabled={view.callOff} onClick={() => { if (sure === 'off') { client.send({ t: 'call_off' }); onClose(); } else setSure('off'); }}>{view.callOff ? 'This is the last hand' : sure === 'off' ? 'End the game after this hand?' : 'End the game'}</button>}

@@ -9,7 +9,9 @@ import { buzz } from '../../lib/haptics';
 import type { Quality } from '../../lib/net';
 import { Icon } from '../../screens/Icon';
 import { centerOf, fly } from '../../lib/fx';
-import { LcCard, colorOf, faceHTML, ini, pts, rankLabel, rankOf, rankWord, short, sortHand } from './cards';
+import { Meter, Spot } from '../../screens/Stage';
+import { Face } from '../../kit/avatar';
+import { LcCard, colorOf, faceHTML, pts, rankLabel, rankOf, rankWord, short, sortHand } from './cards';
 import { LC_HAP, lcLocal, sfx } from './sfx';
 import type { Banner } from './useTableFx';
 
@@ -111,7 +113,8 @@ export function Table({ view, port, code, quality, dealing, landed, banner, onSh
 
   return (
     <section className="screen lc-tbl" id="table" aria-label="Least Count table">
-      <div className="lc-felt" aria-hidden="true"><div className="lc-felt-in"><span className="lc-felt-logo">LEAST COUNT</span></div></div>
+      <div className="lc-felt stage-pic" aria-hidden="true" />
+      <Spot seat={view.phase === 'playing' && !dealing ? view.turn : null} />
 
       <div className="lc-tl">
         <button className="lc-ibtn" aria-label={training ? 'Leave training' : 'Leave or step away'} onClick={() => { play('tap'); onSheet('leave'); }}><Icon name="home" /></button>
@@ -120,6 +123,7 @@ export function Table({ view, port, code, quality, dealing, landed, banner, onSh
       </div>
       <div className="lc-tr">
         {code && <span className="lc-code">{code}</span>}
+        <div className="lc-round num">ROUND {view.round} · LIMIT {view.limit}{view.timerOn && dl !== null && view.phase === 'playing' ? ` · ${dl}s` : ''}{view.callOff ? ' · LAST ROUND' : ''}</div>
         {quality && <span className={`lc-signal ${quality}`} role="img" aria-label={quality === 'offline' ? 'Offline' : `Connection ${quality}`}><i /><i /><i /></span>}
         {!training && (view.isAdmin
           ? <button className={`lc-ibtn${view.callOff ? ' on' : ''}`} aria-label="Admin controls" onClick={() => { play('tap'); onSheet('admin'); }}><Icon name="crown" /></button>
@@ -136,7 +140,7 @@ export function Table({ view, port, code, quality, dealing, landed, banner, onSh
               <div className="lc-pod-top">
                 <div className="lc-av-wrap">
                   <svg className="lc-ring" viewBox="0 0 60 60"><circle className="bg" cx="30" cy="30" r="28" /><circle className="fg" cx="30" cy="30" r="28" /></svg><b className="lc-secs num" aria-hidden="true" />
-                  <div className="lc-av" data-fx="av" style={{ background: colorOf(i) }}>{ini(s.name)}</div>
+                  <div className="lc-av" data-fx="av" style={{ background: colorOf(i) }}><Face p={s} /></div>
                   {!s.connected && !s.bot && <span className="lc-off" aria-label="offline" />}
                   {view.dealer === i && view.phase !== 'lobby' && <span className="lc-dealer">D</span>}
                 </div>
@@ -147,7 +151,8 @@ export function Table({ view, port, code, quality, dealing, landed, banner, onSh
               </div>
               <div className="lc-plate">
                 <span className="nm">{s.name.replace(' (CPU)', '')}{s.bot && <em>CPU</em>}</span>
-                <span className="sc num">{s.total}<small> pts</small></span>
+                <span className="sc num">{s.total}<small> / {view.limit}</small></span>
+                <Meter v={s.total / view.limit} />
               </div>
               {(s.out || s.left) && <span className="lc-tag">{s.left ? 'LEFT' : 'OUT'}</span>}
               <div className="lc-bubble" />
@@ -157,8 +162,7 @@ export function Table({ view, port, code, quality, dealing, landed, banner, onSh
       </div>
 
       <div className="lc-center">
-        <div className="lc-round num">ROUND {view.round} · LIMIT {view.limit}{view.timerOn && dl !== null && view.phase === 'playing' ? ` · ${dl}s` : ''}{view.callOff ? ' · LAST ROUND' : ''}</div>
-        <div className="lc-piles">
+        <div className="lc-piles stage-flat">
           <div className="lc-pile-col">
             <small className="lc-lbl">CLOSED DECK</small>
             <button id="lc-deck-pile" className={`lc-deck${pickClosed ? ' can' : ''}`} aria-label={pickClosed ? 'Pick from the closed deck' : `Closed deck, ${view.closedCount} cards`}
@@ -196,11 +200,11 @@ export function Table({ view, port, code, quality, dealing, landed, banner, onSh
       <div className={`lc-mine${myTurn ? ' turn' : ''}`} data-seat={you}>
         <div className="lc-av-wrap">
           <svg className="lc-ring" viewBox="0 0 60 60"><circle className="bg" cx="30" cy="30" r="28" /><circle className="fg" cx="30" cy="30" r="28" /></svg><b className="lc-secs num" aria-hidden="true" />
-          <div className="lc-av me" data-fx="av">{ini(meP?.name ?? '')}</div>
+          <div className="lc-av own" data-fx="av"><Face p={meP} /></div>
           {view.dealer === you && view.phase !== 'lobby' && <span className="lc-dealer">D</span>}
           <div className="lc-bubble" />
         </div>
-        <div className="lc-me-name"><b>{meP?.name}</b><span className="num">{meP?.total ?? 0} / {view.limit}</span></div>
+        <div className="lc-me-name"><b>{meP?.name}</b><span className="num">{meP?.total ?? 0} / {view.limit}</span><Meter v={(meP?.total ?? 0) / view.limit} /></div>
         <div className={`lc-count${view.phase === 'playing' && meP?.inRound && lowEnough && !dealing ? ' ready' : ''}`}>
           <small>COUNT</small>
           <b className="num">{dealing || !meP?.inRound || view.phase !== 'playing' ? '–' : view.points}</b>

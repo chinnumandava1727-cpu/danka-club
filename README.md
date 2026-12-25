@@ -190,7 +190,9 @@ Both new games:
   TURN, some pairs of phones on strict mobile networks can't hear each other.
 - **Announcer**: spoken by the phone's own voice for now. Recorded lines go in `app/public/sfx/voice/<line>.mp3` and into the
   `RECORDED` list in `app/src/kit/sound.ts`. It can be switched off in Settings.
-- Pictures and sounds are our own, made by the scripts in `scripts/art/` (Blender for tables, chips and faces; Python for sounds).
+- Pictures are made by the scripts in `scripts/art/` (Blender for tables and coins; court cards, card backs and faces from OpenArt). Sounds: Python (`sfx.py`), Kenney card slides (CC0), and ElevenLabs for the announcer, the bell and the coins.
+- **Table & cards** (first page, Settings, host controls): every player picks one of 5 tables and one of 5 decks for all games. Only they see their choice.
+- **Nobody forgets to deal** (Danka): the player the table is waiting for (deal, Well Cut, one-card choice) gets a buzz, a bell and a voice, repeated until they act, and a big DEAL CARDS button.
 
 ## Run it
 

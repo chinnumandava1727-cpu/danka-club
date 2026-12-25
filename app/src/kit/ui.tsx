@@ -6,6 +6,7 @@ import { buzz } from '../lib/haptics';
 import { Icon } from '../screens/Icon';
 import type { ToastFn } from '../App';
 import { Avatar } from './avatar';
+import { Meter } from '../screens/Stage';
 import { HAPK, snd } from './sound';
 import type { Talk } from './useRoom';
 import type { VoiceState } from './voice';
@@ -35,7 +36,7 @@ const EMO: Record<Emote, ReactNode> = {
   cool: FACE(<path d="M16 31c4 4 11 4 15-1" stroke="#3A1D05" strokeWidth="2.800" fill="none" strokeLinecap="round" />, <path d="M7 16h34v3c0 6-3 9-8 9-4 0-7-3-7.500-7h-3C22 25 19 28 15 28c-5 0-8-3-8-9z" fill="#15161C" />),
   clap: <g stroke="#9A5B08" strokeWidth="1.500" strokeLinejoin="round"><path d="M13 27L7 17c-1-2 2-4 3.500-2l6 8-5-11c-1-2.500 2-4 3.500-1.500l6 11-3-10c-1-2.500 2.500-3.500 3.500-1l4.500 12c1-4 5-4 5-1l-2 13c-1 7-12 9-17 2z" fill="url(#kf)" /><path d="M36 9l3-5M41 14l5-2M31 7V2" stroke="#F4B63F" strokeWidth="2.600" strokeLinecap="round" /></g>,
   fire: <><path d="M24 3c2 9 13 13 13 26 0 9-6 16-13 16S11 38 11 29c0-6 4-9 5-14 3 2 4 5 4 8 4-5 5-12 4-20z" fill="url(#kr)" /><path d="M24 24c1 5 6 7 6 13 0 5-3 8-6 8s-6-3-6-8c0-5 5-7 6-13z" fill="#FFE27A" /></>,
-  gg: <><rect x="3" y="11" width="42" height="26" rx="8" fill="url(#kp)" stroke="#F0C869" strokeWidth="2" /><text x="24" y="31" textAnchor="middle" fontSize="19" fontWeight="800" fill="#FFE9B0" fontFamily="Baloo 2, system-ui">GG</text></>,
+  gg: <><rect x="3" y="11" width="42" height="26" rx="8" fill="url(#kp)" stroke="#F0C869" strokeWidth="2" /><text x="24" y="31" textAnchor="middle" fontSize="19" fontWeight="800" fill="#FFE9B0" fontFamily="Outfit Variable, system-ui">GG</text></>,
 };
 export const Emo = ({ k, size }: { k: Emote; size: number }) => <svg className="k-emo" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">{EMO[k]}</svg>;
 export const EmoDefs = () => (
@@ -60,7 +61,7 @@ export function Ring({ endsAt, total, now, size }: { endsAt: number; total: numb
 
 export interface SeatProps {
   seat: number; name: string; avatar: number; size?: number; style?: CSSProperties; me?: boolean; turn?: boolean; ring?: { endsAt: number; total: number; now: () => number } | null;
-  line?: ReactNode; faded?: boolean; offline?: boolean; bot?: boolean; tag?: ReactNode; badge?: ReactNode; talk?: Talk; voice?: { mic: boolean; talking: boolean } | null; children?: ReactNode; side?: 'left' | 'right' | 'top' | 'bottom'; win?: boolean;
+  line?: ReactNode; faded?: boolean; offline?: boolean; bot?: boolean; tag?: ReactNode; badge?: ReactNode; talk?: Talk; voice?: { mic: boolean; talking: boolean } | null; children?: ReactNode; side?: 'left' | 'right' | 'top' | 'bottom'; win?: boolean; /** Score bar under the name, 0–1. */ meter?: number;
 }
 export function Seat(p: SeatProps) {
   const size = p.size ?? 56;
@@ -74,7 +75,7 @@ export function Seat(p: SeatProps) {
         {p.offline && <span className="k-off">Offline</span>}
         {p.badge}
       </div>
-      <div className="k-plate"><b>{p.name}</b>{p.line !== undefined && <span className="num">{p.line}</span>}</div>
+      <div className="k-plate"><b>{p.name}</b>{p.line !== undefined && <span className="num">{p.line}</span>}{p.meter !== undefined && <Meter v={p.meter} />}</div>
       {p.tag && <div className="k-tag">{p.tag}</div>}
       {p.talk && <div key={p.talk.id} className={`k-say${p.talk.text ? ' text' : ''}`}>{p.talk.text ?? <Emo k={p.talk.kind!} size={52} />}</div>}
       {p.children}

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { parseCard } from '@danka/engine';
 
 // §12 Suit order, strongest first: Spades, Hearts, Diamonds, Clubs.
@@ -21,10 +22,13 @@ export function Suit({ s }: { s: number }) {
   );
 }
 
+/** Where a card is on the picture sheet of the chosen deck (13 across, 5 down; looks.css draws it). */
+export const cell = (col: number, row: number) => ({ '--c': col, '--r': row }) as CSSProperties;
+
 export function CardFace({ code }: { code: string }) {
   const c = parseCard(code);
   return (
-    <div className={`cf ${SCLASS[c.s]}`} aria-label={`${RL[c.r] ?? c.r} of ${SUIT_NAMES[c.s]}`}>
+    <div className={`cf ${SCLASS[c.s]}`} style={cell(c.r === 14 ? 0 : c.r - 1, c.s)} aria-label={`${RL[c.r] ?? c.r} of ${SUIT_NAMES[c.s]}`}>
       <span className="cr">{RL[c.r] ?? c.r}</span>
       <span className="cs"><Suit s={c.s} /></span>
       <span className="cbig"><Suit s={c.s} /></span>

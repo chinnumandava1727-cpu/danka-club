@@ -1,0 +1,48 @@
+/* The chosen card and table design (lib/looks.ts) for the games whose cards are drawn with .cf / .back (Danka, Least Count).
+   .deck-on = the deck's picture has loaded; until then, and in the smallest cards and the four-colour deck, the plain drawn
+   cards show, so a card is never blank. */
+.deck-on #app:not(.four) .cf:not(.xs > *){background:var(--deck) calc(var(--c) / 12 * 100%) calc(var(--r) / 4 * 100%)/1300% 500% no-repeat; border:0; border-radius:11.7%/8.35%}
+.deck-on #app:not(.four) .cf:not(.xs > *) > *{display:none}
+.deck-on #app .back{background:var(--deck) calc(2 / 12 * 100%) 100%/1300% 500% no-repeat; border:0; border-radius:11.7%/8.35%}
+
+:root:not(.deck-on) .k-card{background-color:#F6F0E2}
+
+/* ---------- the Table & cards page ---------- */
+.look{position:absolute; inset:0; z-index:55; container-type:size; display:flex; flex-direction:column; color:var(--ivory); background:radial-gradient(90% 60% at 50% 26%,#20242F 0%,#0D0F16 62%,#07080C 100%); animation:look-up .22s ease-out; user-select:none; -webkit-user-select:none}
+.look-top{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px 8px; flex:none}
+.look-tabs{display:flex; padding:4px; gap:4px; border-radius:14px; background:rgba(0,0,0,.4)}
+.look-tabs button{min-width:92px; height:42px; border-radius:11px; font:800 17px var(--display); color:var(--muted)} .look-tabs button.on{color:#1A1206; background:linear-gradient(180deg,#FFE6A8,#E3B55C)}
+.look-done{height:46px; padding:0 22px; border-radius:13px; font:800 17px var(--display); color:var(--ivory); background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.18)}
+.look-stage{flex:1; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:0 12px; touch-action:pan-y}
+.look-view{position:relative; width:min(100%, 620px); aspect-ratio:640/326; border-radius:20px; overflow:hidden; box-shadow:0 18px 44px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.2)}
+.look-table{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+.look-deck{position:absolute; left:50%; top:43%; width:46%; transform:translate(-50%,-50%); pointer-events:none}
+.look-deck.big{width:74%; top:52%}
+.look-table.in-r{animation:look-r .3s cubic-bezier(.2,.9,.3,1)} .look-table.in-l{animation:look-l .3s cubic-bezier(.2,.9,.3,1)}
+.look-deck.in-r, .look-deck.in-l{animation:look-pop .3s cubic-bezier(.2,1.5,.4,1)}
+.look-arrow{position:absolute; top:50%; width:44px; height:56px; margin-top:-28px; border-radius:14px; display:grid; place-items:center; color:#fff; background:rgba(5,8,16,.72); border:1px solid rgba(255,227,154,.4)} .look-arrow.l{left:8px} .look-arrow.r{right:8px} .look-arrow:active{transform:scale(.92)}
+.look-arrow svg{width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:2.8; stroke-linecap:round; stroke-linejoin:round}
+.look-name{text-align:center} .look-name b{display:block; font:800 28px/1.1 var(--display); color:#fff} .look-name span{font-size:14px; color:var(--muted)}
+.look-strip{flex:none; display:grid; grid-template-columns:repeat(6,1fr); gap:10px; padding:10px 12px 4px; width:100%; max-width:720px; margin:0 auto}
+.look-strip button{grid-column:span 2; position:relative; min-width:0; padding:5px 5px 7px; border-radius:14px; background:rgba(255,255,255,.05); border:2px solid transparent; transition:transform .12s} .look-strip button:active{transform:scale(.95)}
+.look-strip button.on{border-color:#FFD35C; background:rgba(255,211,92,.12)}
+.look-strip button:nth-child(4){grid-column:2/span 2}
+.look-strip img{display:block; width:100%; height:66px; object-fit:cover; border-radius:9px} .look-strip img.deck{object-fit:contain}
+.look-strip small{display:block; margin-top:6px; font-size:12px; line-height:1.15; font-weight:600; color:var(--ivory)}
+.look-strip i{position:absolute; right:-3px; top:-5px; width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font:800 13px var(--body); color:#1A1206; background:#FFD35C; box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.look-note{flex:none; margin:0; padding:4px 16px calc(14px + env(safe-area-inset-bottom)); text-align:center; font-size:12.5px; color:var(--muted)}
+/* sideways: picture on the left, name beside it */
+@container (min-aspect-ratio:1/1){
+  .look-top{padding:9px 14px 5px} .look-tabs button{height:36px} .look-done{height:40px}
+  .look-stage{flex-direction:row; gap:26px} .look-view{width:auto; height:100%; max-height:236px} .look-name{text-align:left; width:210px}
+  .look-strip{padding:8px 12px 2px; grid-template-columns:repeat(5,1fr)} .look-strip button, .look-strip button:nth-child(4){grid-column:auto} .look-strip small{min-height:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .look-strip img{height:44px} .look-note{padding:3px 16px 8px; font-size:11.5px}
+}
+.reduce .look, .reduce .look-table, .reduce .look-deck{animation:none}
+@keyframes look-up{from{opacity:0; transform:translateY(14px)}}
+@keyframes look-r{from{transform:translateX(26%); opacity:.2}}
+@keyframes look-l{from{transform:translateX(-26%); opacity:.2}}
+@keyframes look-pop{from{transform:translate(-50%,-50%) scale(.72); opacity:0}}
+/* ways in: the first page and Settings */
+.look-open{display:flex; align-items:center; gap:13px; width:100%; padding:9px 14px 9px 9px; border-radius:20px; text-align:left; background:rgba(255,255,255,.055); box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.look-open .pic{position:relative; width:92px; height:50px; flex:none; border-radius:11px; overflow:hidden; background:#0A101D} .look-open .pic img:first-child{width:100%; height:100%; object-fit:cover} .look-open .pic img + img{position:absolute; left:50%; top:46%; width:58%; transform:translate(-50%,-50%)}
+.look-open > span:not(.pic){flex:1} .look-open b{display:block; font:800 17px/1.15 var(--display)} .look-open small{font-size:12px; color:var(--muted)} .look-open > svg{width:22px; height:22px; fill:none; stroke:var(--marigold); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; flex:none}

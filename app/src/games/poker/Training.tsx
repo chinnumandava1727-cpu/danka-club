@@ -8,6 +8,7 @@ import { play } from '../../lib/sound';
 import { buzz } from '../../lib/haptics';
 import { loadAvatar } from '../../kit/avatar';
 import { preloadArt } from '../../kit/cards';
+import { tableArt } from '../../lib/looks';
 import { Coach, type Step } from '../../kit/coach';
 import { HAPK, snd } from '../../kit/sound';
 import { RulesPanel } from './Poker';
@@ -57,7 +58,7 @@ export function PokerTraining({ me, toast, onDone, onPlay }: { me: Me; toast: To
   ], []);
   const step = steps[idx], go = () => setIdx((i) => Math.min(steps.length - 1, i + 1));
 
-  useEffect(() => { void preloadArt('/art/poker-table.webp', '/art/chips.webp').then(() => { const s = scene(me.name); st.current = s.st; refresh(s.events); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void preloadArt(tableArt('poker'), '/art/chips.webp').then(() => { const s = scene(me.name); st.current = s.st; refresh(s.events); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { step.enter?.(); if (!step.auto) return; let on = true; void step.auto().then(() => { if (on) go(); }); return () => { on = false; }; }, [idx]); // eslint-disable-line react-hooks/exhaustive-deps
   const fx = useFx(view, queue.current, tick, { toast, onHand: () => {}, onEnd: () => {} });
   const nudge = (m: string) => { local.at = 0; toast(m); play('error'); buzz(HAPK.error); setShake((n) => n + 1); setErrN((n) => n + 1); refresh(); };

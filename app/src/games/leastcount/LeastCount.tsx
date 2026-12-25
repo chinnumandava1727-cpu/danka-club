@@ -1,5 +1,7 @@
 // LEAST COUNT live room: connection, waiting room, the sideways table, result, scoreboard and final standings.
 // Every move is checked by the server; this screen only shows the state and sends intentions.
+import { openLooks } from '../../lib/looks';
+import { LookButton } from '../../screens/LookPicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { verifyCommitment, type LcEvent, type LcView } from '@danka/engine';
 import { tokenFor, type Me } from '../../lib/identity';
@@ -10,8 +12,9 @@ import { settings } from '../../lib/settings';
 import { burst, centerOf } from '../../lib/fx';
 import { useLandscapeFrame } from '../../lib/tableFrame';
 import type { ToastFn } from '../../App';
+import { Face, loadAvatar } from '../../kit/avatar';
 import { Icon } from '../../screens/Icon';
-import { LcCard, colorOf, ini, rankOf, rankWord, sortHand } from './cards';
+import { LcCard, colorOf, rankOf, rankWord, sortHand } from './cards';
 import { Table, type LcPort, type LcSheet } from './Table';
 import { useTableFx } from './useTableFx';
 import { lcLocal } from './sfx';
@@ -57,7 +60,7 @@ export function LeastCountRoom({ me, code, toast, onExit, onSettings, onTraining
       if (s === 'replaced') onExit('This table is open on another phone or tab.');
       if (s === 'left') onExit(detail?.code === 'removed' ? 'The admin removed you from the tournament. Your scores stay on the scoreboard.' : undefined);
       if (s === 'closed') onExit('The admin closed the room.');
-    }, (q, rtt) => setQuality({ q, rtt }), 'leastcount');
+    }, (q, rtt) => setQuality({ q, rtt }), 'leastcount', loadAvatar());
     client.current = c;
     const wake = () => { if (document.visibilityState === 'visible') c.wake(); };
     const online = () => c.wake();
@@ -190,7 +193,7 @@ function Lobby({ view, code, client, toast, onExit, onSheet, onSettings, onTrain
           return (
             <div key={i} className="lrow pop">
               <span className="ord">#{i + 1}</span>
-              <span className="lav" style={{ background: colorOf(i) }}>{ini(s.name)}</span>
+              <span className="lav" style={{ background: colorOf(i) }}><Face p={s} /></span>
               <span className="who"><b>{i === view.you ? `${s.name} (you)` : s.name}</b>
                 <span className="badges">{s.isAdmin && <span className="badge">Admin</span>}{s.bot && <span className="badge cpu">Computer</span>}{i === 0 && <span className="badge deal">Deals round 1</span>}{!s.connected && !s.bot && <span className="badge">Offline</span>}</span></span>
               {isAdmin && i !== view.you && (removing === i
@@ -262,7 +265,7 @@ export function ResultSheet({ open, view, port, onScores, onClose }: { open: boo
             const cls = h.lowest ? ' lowest' : '';
             return (
               <div key={h.seat} style={{ display: 'contents' }} role="row">
-                <span className={`nm${cls}`}><span className="lav" style={{ background: colorOf(h.seat), width: 26, height: 26, fontSize: 10 }}>{ini(p?.name ?? '')}</span>
+                <span className={`nm${cls}`}><span className="lav" style={{ background: colorOf(h.seat), width: 26, height: 26, fontSize: 10 }}><Face p={p} /></span>
                   <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}><i>{h.seat === you ? 'You' : p?.name}</i>
                     <span style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>{h.seat === r.caller && <em className="lc-chip call">UNDER</em>}{h.lowest && <em className="lc-chip low">LOWEST</em>}{r.out.includes(h.seat) && <em className="lc-chip out">OUT</em>}</span></span></span>
                 <span className={`cards${cls}`}>{sortHand(h.cards, r.jokerRank).map((c) => <LcCard key={c} code={c} size="xs" wild={!!r.jokerRank && rankOf(c) === r.jokerRank} />)}{!h.cards.length && <span className="fine">no cards</span>}</span>
@@ -301,7 +304,7 @@ export function ScoresSheet({ open, view, onClose, onRules }: { open: boolean; v
       <div className="sheet-body">
         <div className="lc-board" style={{ gridTemplateColumns: `44px repeat(${ps.length}, 1fr)` }}>
           <span className="hd">#</span>
-          {ps.map((p, i) => <span key={i} className={`hd${p.out || p.left ? ' dim' : ''}`} title={p.name}><i className="lav" style={{ background: colorOf(i) }}>{ini(p.name)}</i></span>)}
+          {ps.map((p, i) => <span key={i} className={`hd${p.out || p.left ? ' dim' : ''}`} title={p.name}><i className="lav" style={{ background: colorOf(i) }}><Face p={p} /></i></span>)}
           {view.history.map((h) => (
             <Row key={h.round} label={`R${h.round}`} cells={h.scores.map((s, i) => ({ v: s === null ? '·' : `${s}`, cls: s === null ? 'na' : i === h.caller ? (h.success ? 'call ok' : 'call bad') : s === 0 ? 'zero' : '' }))} />
           ))}
@@ -348,7 +351,7 @@ function Final({ view, onExit, onSheet }: { view: LcView; onExit: (m?: string) =
         {order.map(({ p, i }, k) => (
           <div key={i} className={`lrow${winners.includes(i) ? ' lc-win' : ''}`}>
             <span className="ord">{k + 1}</span>
-            <span className="lav" style={{ background: colorOf(i) }}>{ini(p.name)}</span>
+            <span className="lav" style={{ background: colorOf(i) }}><Face p={p} /></span>
             <span className="who"><b>{i === view.you ? `${p.name} (you)` : p.name}</b>
               <span className="badges">{winners.includes(i) && <span className="badge deal">Winner</span>}{p.out && <span className="badge">Out in round {p.outRound}</span>}{p.left && <span className="badge">Left</span>}</span></span>
             <span className="lc-final-total num">{p.total}</span>
@@ -396,6 +399,7 @@ function AdminSheet({ open, view, client, onClose }: { open: boolean; view: LcVi
       <div className="grab" />
       <h3>Admin controls</h3>
       <div className="sheet-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <LookButton onClick={() => { onClose(); openLooks(); }} />
         <div className="set-row">
           <span className="lbl"><b>Turn timer</b><small>{view.rules.turnSeconds} seconds a turn. If it runs out, the server drops that player’s highest card and picks from the deck.</small></span>
           <button className="switch" role="switch" aria-checked={view.timerOn} aria-label="Turn timer" onClick={() => { client.send({ t: 'timer', on: !view.timerOn }); play('tick'); }} />

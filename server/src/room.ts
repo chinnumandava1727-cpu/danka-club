@@ -145,6 +145,8 @@ export class Room extends DurableObject<Env> {
     let events: GameEvent[];
     try {
       events = join(this.s.game, uid, name, Date.now()).events;
+      const pic = req.headers.get('x-avatar'), seat = this.s.game.players.find((p) => p.uid === uid);
+      if (pic !== null && seat) seat.avatar = Number(pic) || 0;
     } catch (e) {
       if (e instanceof GameError) return reject(e.code, e.message);
       throw e;

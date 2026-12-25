@@ -787,7 +787,7 @@ export function pkViewFor(st: PkState, uid: string): PkView {
 
 /* ================= computer players ================= */
 
-const PK_BOTS: [string, number][] = [['Arjun', 6], ['Lakshmi', 1], ['Ravi', 0], ['Anjali', 5], ['Harpreet', 8], ['Suresh', 2], ['Divya', 7], ['Prasad', 4], ['Meena', 9]];
+const PK_BOTS: [string, number][] = [['Arjun', 6], ['Lakshmi', 1], ['Ravi', 0], ['Anjali', 5], ['Vikram', 8], ['Suresh', 2], ['Divya', 7], ['Prasad', 4], ['Meena', 9]];
 export function pkNewBot(st: PkState): { uid: string; name: string; avatar: number } {
   const used = new Set(st.players.filter((p) => !p.left).map((p) => p.name));
   const [name, avatar] = PK_BOTS.find(([n, a]) => !used.has(n) && !st.players.some((p) => !p.left && p.avatar === a)) ?? PK_BOTS.find(([n]) => !used.has(n)) ?? [`Player ${st.nextKey}`, st.nextKey % 10];

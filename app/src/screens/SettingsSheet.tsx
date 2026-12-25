@@ -3,10 +3,12 @@ import { DEFAULT_SETTINGS, saveSettings, settings, type Settings } from '../lib/
 import { play } from '../lib/sound';
 import { buzz, HAP } from '../lib/haptics';
 import type { ToastFn } from '../App';
+import { applyLook } from '../lib/looks';
+import { LookButton } from './LookPicker';
 
 type Tab = 'sound' | 'haptics' | 'game' | 'display';
 
-export function SettingsSheet({ open, onClose, toast }: { open: boolean; onClose: () => void; toast: ToastFn }) {
+export function SettingsSheet({ open, onClose, onLooks, toast }: { open: boolean; onClose: () => void; onLooks: () => void; toast: ToastFn }) {
   const [s, setS] = useState<Settings>({ ...settings });
   const [tab, setTab] = useState<Tab>('sound');
   const set = (patch: Partial<Settings>) => setS(saveSettings(patch));
@@ -24,7 +26,8 @@ export function SettingsSheet({ open, onClose, toast }: { open: boolean; onClose
   return (
     <div className={`sheet${open ? ' on' : ''}`} role="dialog" aria-label="Settings">
       <div className="grab" />
-      <h3>Settings <button className="btn line" style={{ height: 36, fontSize: 13 }} onClick={() => { setS(saveSettings({ ...DEFAULT_SETTINGS })); play('chime'); toast('Settings reset to default'); }}>Reset to default</button></h3>
+      <h3>Settings <button className="btn line" style={{ height: 36, fontSize: 13 }} onClick={() => { setS(saveSettings({ ...DEFAULT_SETTINGS })); applyLook(); play('chime'); toast('Settings reset to default'); }}>Reset to default</button></h3>
+      <div style={{ padding: '0 18px 10px' }}><LookButton onClick={onLooks} /></div>
       <div className="tabs">
         {(['sound', 'haptics', 'game', 'display'] as Tab[]).map((t) => (
           <button key={t} className={`tab${tab === t ? ' on' : ''}`} onClick={() => { setTab(t); play('tap'); buzz(HAP.tick); }}>
@@ -58,12 +61,6 @@ export function SettingsSheet({ open, onClose, toast }: { open: boolean; onClose
           <p className="note">Turn time and all betting rules come from the room's house rules, not from this phone.</p>
         </div>}
         {tab === 'display' && <div className="set-group on">
-          <div className="set-row col"><div className="lbl"><b>Table theme</b></div>
-            <div className="swatches">
-              {([['godavari', 'Midnight Blue', 'radial-gradient(#1A3C6A,#0C2244)'], ['maroon', 'Royal Maroon', 'radial-gradient(#5A1E2A,#3B111B)']] as const).map(([v, l, bg]) => (
-                <button key={v} className={`sw${s.theme === v ? ' on' : ''}`} style={{ background: bg }} onClick={() => { set({ theme: v }); play('chime'); buzz(HAP.click); }}>{l}</button>
-              ))}
-            </div></div>
           <Switch k="reduce" label="Reduce motion" sub="Shorter animations, no arcs" />
         </div>}
         <button className="btn line" style={{ width: '100%', marginTop: 12 }} onClick={onClose}>Done</button>

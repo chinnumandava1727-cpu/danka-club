@@ -2,11 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { barPosition, verifyCommitment, type CutBar, type GameEvent, type PlayerView } from '@danka/engine';
 import { tokenFor, type Me } from '../lib/identity';
 import { RoomClient, SERVER, type Quality, type ServerMsg, type Status } from '../lib/net';
-import { play } from '../lib/sound';
+import { loadSamples, play, playSample } from '../lib/sound';
 import { buzz, HAP } from '../lib/haptics';
 import { settings } from '../lib/settings';
 import { burst, centerOf, chip, deckEl, fly, potEl, pulse, seatAvatar, seatMinis, shuffleDeck } from '../lib/fx';
 import { CardFace } from '../lib/cards';
+import { openLooks } from '../lib/looks';
+import { LookButton } from './LookPicker';
+import { Spot } from './Stage';
+import { Face, loadAvatar } from '../kit/avatar';
 import { deliverPdf, settlementPdf } from '../lib/pdf';
 import type { ToastFn } from '../App';
 import { Icon } from './Icon';
@@ -16,7 +20,9 @@ import { CX, RAIL_BOTTOM, geo, posFor, toward } from '../lib/tableGeo';
 const COLORS = ['#F4A300', '#81B29A', '#E07A5F', '#F2CC8F', '#B8A1D9', '#6FB7E0', '#E9A6A6', '#9FD3C7', '#D9A5F2', '#C9D97A'];
 const colorOf = (i: number) => COLORS[i % COLORS.length];
 const pileHTML = (v: number) => Array.from({ length: Math.min(7, Math.ceil(v / 2)) }, (_, k) => <i key={k} style={{ bottom: k * 3 }} />);
-const ini = (name: string) => name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '?';
+/* recorded sounds of this table: the dealer's call (ElevenLabs), the bell and the coins; the drawn sounds stand in until they load */
+const loadTableSounds = () => loadSamples({ 'dk-bell': '/sfx/kit/bell.mp3', 'dk-coin1': '/sfx/kit/coin1.mp3', 'dk-coin2': '/sfx/kit/coin2.mp3', ...Object.fromEntries(['deal', 'wait', 'cut', 'choose'].map((n) => [`dk-${n}`, `/sfx/voice/call-${n}.mp3`])) });
+const coins = (n = 1) => { if (!playSample('dk-coin', { takes: 2, vol: Math.min(1, 0.6 + n * 0.1) })) play('clink', n); };
 const fmt = (n: number) => n.toLocaleString('en-IN');
 const sgn = (n: number) => (n > 0 ? `+${fmt(n)}` : fmt(n));
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -117,7 +123,7 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
       if (s === 'replaced') onExit('This table is open on another phone or tab.');
       if (s === 'left') onExit(detail?.code === 'removed' ? 'The admin removed you from the room. Your scores stay in the settlement.' : undefined);
       if (s === 'closed') onExit('The admin closed the room.');
-    }, (q, rtt) => setQuality({ q, rtt }));
+    }, (q, rtt) => setQuality({ q, rtt }), 'danka', loadAvatar());
     client.current = c;
     const wake = () => { if (document.visibilityState === 'visible') c.wake(); };
     const online = () => c.wake();
@@ -174,7 +180,7 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
         case 'opening':
           // everyone's compulsory opening coin goes in at the start of the game
           e.seats.forEach((s, k) => setTimeout(() => chip(centerOf(seatAvatar(s)), centerOf(document.querySelector(`[data-pile="${s}"]`) ?? potEl())), k * 70));
-          play('clink', e.seats.length);
+          coins(e.seats.length);
           break;
         case 'commit': shuffleDeck(); play('shuffle'); break;
         case 'cut': {
@@ -229,7 +235,7 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
           if (e.seat === you) myBet.at = 0;
           if (!drawn) {
             chip(centerOf(seatAvatar(e.seat)), centerOf(document.querySelector(`[data-pile="${e.seat}"]`) ?? potEl()));
-            play('clink', e.amount);
+            coins(e.amount);
             if (e.seat === you) buzz(HAP.click);
           }
           bubble(e.seat, `${BET_LABEL[e.kind]} ${e.amount}`);
@@ -272,7 +278,7 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
           }, d);
           break;
         }
-        case 'loan': if (e.seat === you) { play('clink', 3); toast(`Bank loan: +${e.amount} coins`); } else bubble(e.seat, `Bank +${e.amount}`); break;
+        case 'loan': if (e.seat === you) { coins(3); toast(`Bank loan: +${e.amount} coins`); } else bubble(e.seat, `Bank +${e.amount}`); break;
         case 'sitout': if (e.seat === you) { play('lose'); toast('No coins left: you sit this game out. Borrow from a player to come back in.'); } break;
         case 'p2p_request':
           if (e.to === you) { play('knock'); buzz(HAP.turn); setSheet('lend'); }
@@ -280,7 +286,7 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
           break;
         case 'p2p_answer':
           if (e.from === you) {
-            if (e.accepted) { play('clink', 4); buzz(HAP.win); toast(`${name(e.to)} lent you ${e.amount} coins`); setSheet((s) => (s === 'loan' ? null : s)); }
+            if (e.accepted) { coins(4); buzz(HAP.win); toast(`${name(e.to)} lent you ${e.amount} coins`); setSheet((s) => (s === 'loan' ? null : s)); }
             else { play('error'); buzz(HAP.error); toast(`${name(e.to)} declined. You can ask someone else.`); }
           } else if (e.accepted && e.to !== you) bubble(e.from, `Loan +${e.amount}`);
           break;
@@ -325,11 +331,15 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
      and the bell at once, then again and again until it is done (nobody else can play until you do) ---------- */
   const duty = view?.options.deal ? 'deal' : view?.options.cut ? 'cut' : view?.options.chooseOneCard ? 'choose' : '';
   const dutyKey = duty ? `${duty}:${view!.round}:${view!.game}` : '';
+  useEffect(() => { const t = setTimeout(loadTableSounds, 400); return () => clearTimeout(t); }, []);
   useEffect(() => {
     if (!dutyKey) return;
     let n = 0, id = 0;
     const call = () => {
-      play(n === 0 ? 'chime' : 'alarm', Math.min(5, 1 + n)); buzz(n === 0 ? HAP.turn : HAP.call);
+      if (!playSample('dk-bell', { vol: 1 })) play('chime');
+      if (n >= 3) play('alarm', Math.min(5, n - 1)); // still nothing: the alarm clock joins in
+      buzz(n === 0 ? HAP.turn : HAP.call);
+      if (settings.announcer && n % 2 === 0) playSample(n === 0 || duty !== 'deal' ? `dk-${duty}` : 'dk-wait', { vol: 1, delay: 650 });
       id = window.setTimeout(call, n++ < 6 ? 4000 : 8000);
     };
     call();
@@ -495,7 +505,7 @@ function Lobby({ view, code, client, toast, onExit, onSettings, onAdmin, onSettl
           return (
             <div key={i} className="lrow pop">
               <span className="ord">#{i + 1}</span>
-              <span className="lav" style={{ background: colorOf(i) }}>{ini(s.name)}</span>
+              <span className="lav" style={{ background: colorOf(i) }}><Face p={s} /></span>
               <span className="who"><b>{i === view.you ? `${s.name} (you)` : s.name}</b>
                 <span className="badges">{s.isAdmin && <span className="badge">Admin</span>}{s.bot && <span className="badge cpu">Computer</span>}{s.isDealer && <span className="badge deal">{after ? 'Deals next' : 'Deals game 1'}</span>}{!s.connected && <span className="badge">Offline</span>}</span></span>
               <span className="ready ok num">{fmt(s.coins)}{s.loan ? <small className="owe"> −{fmt(s.loan)}</small> : null}</span>
@@ -635,6 +645,7 @@ function AdminSheet({ open, view, client, exporting, onExport, onClose }: { open
       <div className="grab" />
       <h3>Admin controls</h3>
       <div className="sheet-body set-group on">
+        <LookButton onClick={() => { onClose(); openLooks(); }} />
         <div className="set-row">
           <span className="lbl"><b>Turn timer</b><small>{view.timerOn ? `On: ${view.rules.turnSeconds} s per turn; time out = pack. The dealer’s cut and deal are timed too.` : 'Off: the table waits for each player, like at home.'}</small></span>
           <button className="switch" role="switch" aria-checked={view.timerOn} aria-label="Turn timer" onClick={() => { client.send({ t: 'timer', on: !view.timerOn }); play('tick'); buzz(HAP.tick); }} />
@@ -709,7 +720,7 @@ function Table({ view, errN, code, client, quality, dealing, dealRound, landed, 
     if (type !== 'see') setBusy(true);
     if (type === 'blind' || type === 'seen') {
       chip(centerOf(seatAvatar(view.you)), centerOf(document.querySelector(`[data-pile="${view.you}"]`) ?? potEl()));
-      play('clink', type === 'blind' ? 1 : 2); buzz(HAP.click); myBet.at = Date.now();
+      coins(type === 'blind' ? 1 : 2); buzz(HAP.click); myBet.at = Date.now();
     }
     client.act({ type });
   };
@@ -754,7 +765,7 @@ function Table({ view, errN, code, client, quality, dealing, dealRound, landed, 
           : <button className="icon-btn" aria-label="Settings" onClick={onSettings}><Icon name="sliders" /></button>}
       </div>
       <div id="table-area" className={n > 7 ? 'many' : undefined} style={{ ['--cy' as string]: `${geo(H).cy}px` }}>
-        <div className="rail" /><div className="felt"><span className="felt-logo">DANKA CLUB</span></div>
+        <div className="rail stage-pic" /><Spot seat={view.phase === 'betting' ? view.turn : null} /><div className="felt"><span className="felt-logo">DANKA CLUB</span></div>
         <div className="center">
           <div className="pot-row">
           <div id="deck" role="button" aria-label={o.deal ? 'Tap to deal' : 'Deck'} className={o.deal ? 'pulse' : ''} onClick={() => { if (o.deal) { client.send({ t: 'deal' }); buzz(HAP.click); } }}>
@@ -780,7 +791,7 @@ function Table({ view, errN, code, client, quality, dealing, dealRound, landed, 
             <div key={i} className={cls} data-seat={i} style={{ left: pos.x, top: pos.y }}>
               <div className="av-wrap">
                 <svg className="ring" viewBox="0 0 60 60"><circle className="bg" cx="30" cy="30" r="28" /><circle className="fg" cx="30" cy="30" r="28" /></svg>
-                <button className="av" style={{ background: colorOf(i) }} aria-label={`${s.name}: throw something`} onClick={() => { play('tap'); buzz(HAP.tick); onReact(i); }}>{ini(s.name)}</button>
+                <button className="av" style={{ background: colorOf(i) }} aria-label={`${s.name}: throw something`} onClick={() => { play('tap'); buzz(HAP.tick); onReact(i); }}><Face p={s} /></button>
                 <span className={`dot${s.connected ? '' : ' amber'}`} />
                 {s.bot && <span className="cpu-badge" aria-label="Computer player">CPU</span>}
                 <div className="bubble" />
@@ -816,7 +827,7 @@ function Table({ view, errN, code, client, quality, dealing, dealRound, landed, 
         <div className="me-left">
           <div className="av-wrap">
             <svg className="ring" viewBox="0 0 60 60"><circle className="bg" cx="30" cy="30" r="28" /><circle className="fg" cx="30" cy="30" r="28" /></svg>
-            <div className="av">{ini(me?.name ?? '')}</div><span className="dot" /><div className="bubble" />
+            <div className="av"><Face p={me} /></div><span className="dot" /><div className="bubble" />
           </div>
           <div className="me-info"><b>{me?.name ?? ''}</b><div className="co num">{fmt(me?.coins ?? 0)}</div>
           {me && <Tag s={me} />}</div>
@@ -1013,7 +1024,7 @@ function ResultSheet({ open, view, client, verify, onVerify }: { open: boolean; 
   return (
     <div className={`sheet${open ? ' on' : ''}`} id="result" role="dialog" aria-label="Game result">
       <div className="grab" />
-      <div className="res-top"><div className="lav" style={{ background: colorOf(r.winner) }}>{ini(r.winnerName)}</div>
+      <div className="res-top"><div className="lav" style={{ background: colorOf(r.winner) }}><Face p={view.players[r.winner]?.name === r.winnerName ? view.players[r.winner] : { name: r.winnerName }} /></div>
         <div><b>{r.winner === view.you ? 'You win' : `${r.winnerName} wins`} {fmt(r.pot)}</b><span>{sub} · {kind}</span></div></div>
       {view.wellCut.next && <div className="bonus-line"><b>Well Cut next</b><span>The next game is the 4-card Well Cut game, then 3, 2 and 1 cards.</span></div>}
       {r.bonus && (
@@ -1082,7 +1093,7 @@ function LoanSheet({ open, view, client, onClose }: { open: boolean; view: Playe
               <div className="lender-list">
                 {others.map((p) => (
                   <button key={p.i} className={`lender${lender === p.i ? ' on' : ''}`} onClick={() => { setLender(p.i); setAsk((a) => Math.min(a, p.coins)); play('tap'); }}>
-                    <span className="lav" style={{ background: colorOf(p.i) }}>{ini(p.name)}</span><b>{p.name}</b><span className="num">{fmt(p.coins)}</span>
+                    <span className="lav" style={{ background: colorOf(p.i) }}><Face p={p} /></span><b>{p.name}</b><span className="num">{fmt(p.coins)}</span>
                   </button>
                 ))}
                 {!others.length && <p className="note">Nobody has coins to lend right now.</p>}
@@ -1138,13 +1149,13 @@ function LendSheet({ open, view, client, onClose }: { open: boolean; view: Playe
       <h3>Loan request</h3>
       <div className="confirm-body">
         <div className="res-top" style={{ margin: '0 0 12px' }}>
-          <div className="lav" style={{ background: colorOf(r.from) }}>{ini(who?.name ?? '')}</div>
+          <div className="lav" style={{ background: colorOf(r.from) }}><Face p={who} /></div>
           <div><b>{who?.name} asks to borrow {r.amount} coins</b><span>You have {fmt(me.coins)}. {who?.name} will owe you {r.amount} until the tournament ends.</span></div>
         </div>
         {!enough && <p className="note" style={{ color: '#FF9A9D' }}>You don't have {r.amount} coins available right now.</p>}
         <div className="row2">
           <button className="btn line" onClick={() => { client.send({ t: 'p2p_answer', id: r.id, accept: false }); buzz(HAP.tick); onClose(); }}>Decline</button>
-          <button className="btn gold" disabled={!enough} onClick={() => { client.send({ t: 'p2p_answer', id: r.id, accept: true }); play('clink', 4); buzz(HAP.click); onClose(); }}>Lend {r.amount}</button>
+          <button className="btn gold" disabled={!enough} onClick={() => { client.send({ t: 'p2p_answer', id: r.id, accept: true }); coins(4); buzz(HAP.click); onClose(); }}>Lend {r.amount}</button>
         </div>
       </div>
     </div>

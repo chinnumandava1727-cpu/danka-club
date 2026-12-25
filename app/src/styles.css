@@ -1,11 +1,11 @@
 
 /* Layout idea: one phone-sized app frame; screens stack inside it; the table is a felt oval with 6 seats in an arc and your hand anchored at the bottom. */
 :root{
-  --night:#0B1220; --night-2:#121A2B; --night-3:#1A2438; --line:#26324A;
+  --night:#090B11; --night-2:#12151F; --night-3:#1A1E2B; --line:rgba(255,255,255,.12);
   --felt:#1A3C6A; --felt-2:#0C2244; --brass:#C8963E; --brass-2:#E2B865;
   --marigold:#F4A300; --ivory:#F5EFE3; --muted:#9AA6BC;
   --win:#2FBF71; --alert:#E5484D; --blind:#4C8DFF; --seen:#FFB547;
-  --display:"Baloo 2", "Trebuchet MS", system-ui, sans-serif;
+  --display:"Outfit Variable", "Outfit", "Trebuchet MS", system-ui, sans-serif;
   --body:"Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color-scheme: dark;
 }
@@ -13,8 +13,8 @@
 /* the green table theme was retired (Dec 2026): saved "green" settings load as Midnight Blue */
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
 html,body{height:100%; margin:0}
-body{background:#060A12; color:var(--ivory); font-family:var(--body); overflow:hidden;
-  background-image: radial-gradient(ellipse at 50% 0%, #17213A 0%, #060A12 70%);}
+body{background:#050609; color:var(--ivory); font-family:var(--body); overflow:hidden;
+  background-image: radial-gradient(ellipse at 50% 0%, #151A28 0%, #050609 70%);}
 button{font-family:inherit; color:inherit; cursor:pointer; border:0; background:none; touch-action:manipulation}
 button:focus-visible, input:focus-visible{outline:2px solid var(--marigold); outline-offset:2px}
 .num{font-variant-numeric:tabular-nums}
@@ -32,7 +32,7 @@ button:focus-visible, input:focus-visible{outline:2px solid var(--marigold); out
 /* ---------- HOME ---------- */
 #home{padding:28px 20px 20px; gap:18px; background:
   radial-gradient(ellipse at 50% -10%, rgba(244,163,0,.18), transparent 55%),
-  radial-gradient(ellipse at 50% 120%, rgba(15,61,62,.9), transparent 60%), var(--night)}
+  radial-gradient(ellipse at 50% 120%, rgba(24,30,58,.9), transparent 60%), var(--night)}
 .home-top{display:flex; justify-content:space-between; align-items:center}
 .icon-btn{width:44px; height:44px; border-radius:14px; display:grid; place-items:center; background:var(--night-3); border:1px solid var(--line)}
 .icon-btn svg{width:22px; height:22px; stroke:var(--ivory); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
@@ -58,9 +58,9 @@ button:focus-visible, input:focus-visible{outline:2px solid var(--marigold); out
 .tile .t-ic svg{width:28px; height:28px; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
 .tile b{font-family:var(--display); font-size:22px; font-weight:700; display:block; line-height:1.1}
 .tile span{font-size:13px; opacity:.8}
-.tile.primary{background:linear-gradient(135deg,#F4A300,#C8963E); color:#1A1206; box-shadow:0 10px 30px rgba(244,163,0,.25)}
+.tile.primary{background:linear-gradient(180deg,#FFE6A8,#E3B55C); color:#241704; box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 12px 30px rgba(227,181,92,.24)}
 .tile.primary .t-ic{background:rgba(26,18,6,.15)} .tile.primary .t-ic svg{stroke:#1A1206}
-.tile.ghost{background:var(--night-3); border:1px solid var(--line)}
+.tile.ghost{background:rgba(255,255,255,.055); border:1px solid rgba(255,255,255,.1)}
 .tile.ghost .t-ic{background:rgba(200,150,62,.14)} .tile.ghost .t-ic svg{stroke:var(--brass-2)}
 .fine{font-size:11.5px; color:var(--muted); text-align:center}
 
@@ -83,17 +83,17 @@ button:focus-visible, input:focus-visible{outline:2px solid var(--marigold); out
 .err-msg{min-height:20px; color:#FF8A8E; font-size:13.5px; font-weight:600}
 .btn{height:54px; border-radius:16px; font-weight:700; font-size:16px; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0 18px; transition:transform .1s, opacity .2s}
 .btn:active{transform:scale(.97)}
-.btn.gold{background:linear-gradient(135deg,#F4A300,#C8963E); color:#1A1206}
+.btn.gold{background:linear-gradient(180deg,#FFE6A8,#E3B55C); color:#241704; box-shadow:inset 0 1px 0 rgba(255,255,255,.5), inset 0 -3px 0 rgba(0,0,0,.16), 0 8px 20px rgba(227,181,92,.22)}
 .btn.line{border:1.5px solid var(--line); background:var(--night-3)}
 .btn[disabled]{opacity:.4; pointer-events:none}
 .hint{font-size:12.5px; color:var(--muted); background:var(--night-2); border:1px dashed var(--line); padding:10px 12px; border-radius:12px; line-height:1.5}
 .hint b{color:var(--brass-2)}
 
 /* ---------- LOBBY ---------- */
-#lobby{padding:20px; gap:14px; background:radial-gradient(ellipse at 50% 0%, rgba(15,61,62,.7), transparent 60%), var(--night)}
+#lobby{padding:20px; gap:14px; background:radial-gradient(ellipse at 50% 0%, rgba(60,52,120,.42), transparent 60%), var(--night)}
 .room-card{background:var(--night-2); border:1px solid var(--line); border-radius:20px; padding:16px; display:flex; align-items:center; justify-content:space-between; gap:10px}
 .room-card small{color:var(--muted); font-size:12px; display:block}
-.room-code{font-family:var(--display); font-size:34px; font-weight:800; letter-spacing:.12em; color:var(--marigold); line-height:1.1}
+.room-code{font-family:var(--display); font-size:34px; font-weight:700; letter-spacing:.12em; color:#FFE6A8; line-height:1.1}
 .lobby-status{display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--muted)}
 .lobby-status b{color:var(--ivory); font-size:15px}
 .progress{height:6px; border-radius:6px; background:var(--night-3); overflow:hidden}

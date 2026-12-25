@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { rmCheckShow, type RmAction, type RmView } from '@danka/engine';
 import { Card, cardHTML } from '../../kit/cards';
+import { tableArt, useLook } from '../../lib/looks';
 import { HAPK, snd } from '../../kit/sound';
 import { Btn, EmoteTray, Panel, Seat, Signal, VoiceButtons, fmt, useTurnAlarm, voiceOf } from '../../kit/ui';
+import { Spot } from '../../screens/Stage';
 import { Celebration } from '../../kit/celebrate';
 import type { Talk } from '../../kit/useRoom';
 import type { VoiceState } from '../../kit/voice';
@@ -31,6 +33,7 @@ export function Table({ view, act, now, code, quality, voice, talk, fx, errN, on
   mic?: () => void; speaker?: () => void; emote?: (k: Emote) => void; chat?: (t: string) => void; sortTick: number; training?: boolean; children?: ReactNode; onArrange?: (g: Groups) => void; /** Practice: put the hand in this order. */ force?: Groups | null;
 }) {
   const { W } = useLandscapeFrame('g-rummy-frame');
+  const look = useLook();
   const you = view.you, me = view.players[you], o = view.options, wild = fx.jokerUp ? view.wild : null;
   const playing = view.phase === 'playing', myTurn = playing && view.turn === you && !fx.dealing;
   const [groups, setG] = useState<Groups>(() => (training ? [] : loadHand(code, view.deal)));
@@ -121,7 +124,8 @@ export function Table({ view, act, now, code, quality, voice, talk, fx, errN, on
 
   return (
     <section className="screen rm-table" id="table" aria-label="Rummy table">
-      <img className="k-bg" src="/art/rummy-table.webp" alt="" draggable={false} />
+      <img className="k-bg stage-pic" src={tableArt('rummy', look.table)} alt="" draggable={false} />
+      <Spot seat={playing && !fx.dealing ? view.turn : null} />
       <div className="k-tl">
         <Btn icon="home" label="Leave the table" onClick={() => onSheet('leave')} />
         {!training && <Btn icon="trophy" label="Scores" onClick={() => onSheet('scores')} />}
@@ -139,7 +143,7 @@ export function Table({ view, act, now, code, quality, voice, talk, fx, errN, on
         const tag = p.left ? 'Left' : p.out ? 'Out' : playing && p.outcome === 'wrong' ? 'Wrong show' : playing && (p.outcome === 'drop' || p.outcome === 'middle') ? `Dropped ${p.points}` : playing && !p.dealt ? 'Next deal' : null;
         return (
           <Seat key={p.key} seat={i} name={p.name} avatar={p.avatar} side={side} style={{ left: `${x}%`, top: y }} turn={turn} ring={ring} offline={!p.connected && !p.bot && !p.left} faded={!!tag} tag={tag} win={!!fx.cele && view.result?.winner === i}
-            line={view.mode === 'points' ? <><i className="k-coin" />{fmt(p.coins)}</> : `${p.total} / ${view.limit}`} talk={talk?.find((t) => t.key === p.key)} voice={voiceOf(voice, p.key)} badge={p.isDealer ? <span className="k-dealer">D</span> : undefined}>
+            line={view.mode === 'points' ? <><i className="k-coin" />{fmt(p.coins)}</> : `${p.total} / ${view.limit}`} meter={view.mode === 'points' ? undefined : p.total / view.limit} talk={talk?.find((t) => t.key === p.key)} voice={voiceOf(voice, p.key)} badge={p.isDealer ? <span className="k-dealer">D</span> : undefined}>
             {p.inDeal && <div className="rm-fan" aria-hidden="true">{[0, 1, 2, 3, 4].map((c) => <Card key={c} id={null} w={18} style={{ transform: `translateX(${c * 5 - 10}px) rotate(${(c - 2) * 11}deg)` }} />)}</div>}
           </Seat>
         );
@@ -147,7 +151,7 @@ export function Table({ view, act, now, code, quality, voice, talk, fx, errN, on
 
       <div className="rm-mid">
         <div className="rm-info num">{view.mode === 'points' ? `POINTS · 1 point = ${view.pointValue} coin${view.pointValue > 1 ? 's' : ''}` : `POOL ${view.limit}`} · DEAL {view.deal}{view.callOff ? ' · LAST DEAL' : ''}</div>
-        <div className="rm-piles">
+        <div className="rm-piles stage-flat">
           <button id="rm-closed" className={`rm-pile closed${hl && o.drawClosed ? ' can' : ''}`} aria-label={`Closed deck, ${view.closedCount} cards${o.drawClosed ? ', tap to draw' : ''}`} onClick={() => draw('closed')}>
             <span id="rm-wild" className="rm-wildcard">{fx.jokerUp && view.turned && <Card id={view.turned} w={62} />}</span>
             <Card id={null} w={62} className="d3" /><Card id={null} w={62} className="d2" /><Card id={null} w={62} className="d1" />
@@ -165,7 +169,7 @@ export function Table({ view, act, now, code, quality, voice, talk, fx, errN, on
       </div>
 
       <div className="rm-me">
-        <Seat seat={you} me name={me?.name ?? ''} avatar={me?.avatar ?? 0} size={50} side="bottom" turn={myTurn} ring={ring} line={view.mode === 'points' ? <><i className="k-coin" />{fmt(me?.coins ?? 0)}</> : `${me?.total ?? 0} / ${view.limit}`}
+        <Seat seat={you} me name={me?.name ?? ''} avatar={me?.avatar ?? 0} size={50} side="bottom" turn={myTurn} ring={ring} line={view.mode === 'points' ? <><i className="k-coin" />{fmt(me?.coins ?? 0)}</> : `${me?.total ?? 0} / ${view.limit}`} meter={view.mode === 'points' ? undefined : (me?.total ?? 0) / view.limit}
           talk={talk?.find((t) => t.key === me?.key)} voice={me ? voiceOf(voice, me.key) : null} win={!!fx.cele?.big} badge={me?.isDealer ? <span className="k-dealer">D</span> : undefined} />
       </div>
 

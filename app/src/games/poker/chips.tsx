@@ -1,4 +1,4 @@
-// Clay chips (rendered in 3D, one sheet of 7: white, red, blue, black, purple, gold, dealer button).
+// Smooth metal coins (rendered in 3D by scripts/art/coins.py, one sheet of 7: silver, red, blue, black, purple, gold, dealer).
 const VAL: [number, number][] = [[25000, 5], [5000, 4], [1000, 5], [500, 4], [100, 3], [25, 2], [5, 1], [1, 0]];
 const piece = (n: number) => `${(n / 6) * 100}% 0`;
 /** An amount as up to three little piles, biggest chips first. */
@@ -23,7 +23,7 @@ export function Chips({ amount, size = 24 }: { amount: number; size?: number }) 
     </span>
   );
 }
-export const chipHTML = (amount: number, size = 22): string => {
+export const chipHTML = (amount: number, size = 28): string => {
   const p = piles(amount)[0] ?? [1];
   return `<span class="g-poker"><span class="pk-chips"><span style="width:${size}px;height:${size * 1.5}px">${p.slice(0, 4).map((c, k) => `<i style="width:${size}px;height:${size * 0.875}px;bottom:${k * size * 0.15}px;background-position:${piece(c)}"></i>`).join('')}</span></span></span>`;
 };

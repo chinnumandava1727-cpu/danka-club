@@ -29,16 +29,23 @@ export function fly(cls: string, html: string, from: Pt | null, to: Pt | null, d
   const w = el.offsetWidth, h = el.offsetHeight;
   const dx = from.x - w / 2, dy = from.y - h / 2, tx = to.x - w / 2, ty = to.y - h / 2;
   const lift = settings.reduce ? 0 : o.arc ?? 40;
-  const mx = (dx + tx) / 2, my = Math.min(dy, ty) - lift, rot = o.spin ?? 0;
+  const rot = o.spin ?? 0, s0 = o.s0 ?? 1, s1 = o.s1 ?? 1, opt = { duration: settings.reduce ? 120 : dur, delay: o.delay ?? 0, easing: 'cubic-bezier(.32,.66,.36,1)', fill: 'both' as const };
+  // where it is at time t: straight across the table, up and down on an arc, a little larger when it is higher
+  const at = (t: number, up: number, grow: number) => `translate(${dx + (tx - dx) * t}px,${dy + (ty - dy) * t - up * 4 * t * (1 - t)}px) rotate(${rot * t}deg) scale(${(s0 + (s1 - s0) * t) * (1 + grow * 4 * t * (1 - t))})`;
+  const T = [0, 0.2, 0.4, 0.6, 0.8, 1];
   const kf = settings.reduce
-    ? [{ transform: `translate(${tx}px,${ty}px)`, opacity: 0 }, { transform: `translate(${tx}px,${ty}px)`, opacity: 1 }]
-    : [
-        { transform: `translate(${dx}px,${dy}px) rotate(0deg) scale(${o.s0 ?? 1})` },
-        { transform: `translate(${mx}px,${my}px) rotate(${rot / 2}deg) scale(1.08)`, offset: 0.5 },
-        { transform: `translate(${tx}px,${ty}px) rotate(${rot}deg) scale(${o.s1 ?? 1})` },
-      ];
-  const an = el.animate(kf, { duration: settings.reduce ? 120 : dur, delay: o.delay ?? 0, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'both' });
-  return an.finished.then(() => { if (!o.keep) el.remove(); }).catch(() => el.remove());
+    ? [{ transform: at(1, 0, 0), opacity: 0 }, { transform: at(1, 0, 0), opacity: 1 }]
+    : T.map((t) => ({ transform: at(t, lift, 0.12) }));
+  let sh: HTMLElement | null = null;
+  if (!settings.reduce && dur >= 200 && /card|cf/.test(cls + html)) {
+    sh = document.createElement('div');
+    sh.className = 'stage-shadow';
+    sh.style.width = `${w * 1.25}px`; sh.style.height = `${h * 1.2}px`; sh.style.margin = `${-h * 0.06}px 0 0 ${-w * 0.09}px`;
+    layer().insertBefore(sh, el);
+    sh.animate(T.map((t) => { const k = 4 * t * (1 - t); return { transform: `translate(${10 * k}px,${(lift * 0.3 + 12) * k}px) ${at(t, 0, 0.16)}`, opacity: 0.85 - 0.45 * k }; }), opt);
+  }
+  const an = el.animate(kf, opt);
+  return an.finished.then(() => { sh?.remove(); if (!o.keep) el.remove(); }).catch(() => { sh?.remove(); el.remove(); });
 }
 
 export function chip(from: Pt | null, to: Pt | null, delay = 0) {

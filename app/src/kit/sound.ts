@@ -15,6 +15,8 @@ FILES['k-fan1'] = `${C}cardFan1.mp3`;
 FILES['k-fan2'] = `${C}cardFan2.mp3`;
 for (const n of ['chipall', 'chipwin', 'check', 'fold', 'drop', 'finish', 'fanfare', 'smallwin', 'crowd', 'aww', 'fire', 'coins', 'heart', 'joker', 'micon', 'micoff', 'turn', 'street', 'tick']) FILES[`k-${n}`] = `${K}${n}.mp3`;
 
+for (const n of ['coin1', 'coin2']) FILES[`k-${n}`] = `${K}${n}.mp3`;
+
 let loading: Promise<void> | null = null;
 export const loadKitSounds = (): Promise<void> => (loading ??= loadSamples(FILES));
 
@@ -37,7 +39,7 @@ export const snd = {
   fan: () => { s('fan', { takes: 2, vol: 0.6 }); },
   shuffle: (delay = 0) => { s('shuffle', { vol: 0.85, delay }) || play('shuffle'); },
   street: (delay = 0) => { s('street', { vol: 0.8, delay }); },
-  chips: (delay = 0, pan = 0, vol = 1) => { s('chip', { takes: 3, vol: 0.75 * vol, pan, delay }) || play('clink', 2); },
+  chips: (delay = 0, pan = 0, vol = 1) => { s('coin', { takes: 2, vol: 0.8 * vol, pan, delay }) || play('clink', 2); },
   allin: (pan = 0) => { s('chipall', { vol: 1, pan }) || play('cascade'); },
   collect: (delay = 0) => { s('chipwin', { vol: 0.35, rate: 1.25, delay }); },
   payout: (delay = 0, pan = 0) => { s('chipwin', { vol: 0.95, delay, pan }) || play('cascade'); },
@@ -67,8 +69,8 @@ const LINES = {
   youwin: 'You win!', champion: 'Champion of the table!', out: 'Knocked out!', deal: 'Cards are coming!', start: 'Let’s play!',
 } as const;
 export type Line = keyof typeof LINES;
-/** Recorded announcer lines present in public/sfx/voice (ElevenLabs). Empty until those files are added. */
-const RECORDED: Line[] = [];
+/** Recorded announcer lines in public/sfx/voice (ElevenLabs, voice “Chiranth C”). */
+const RECORDED: Line[] = Object.keys(LINES) as Line[];
 let voicesReady: SpeechSynthesisVoice | null | undefined;
 function pickVoice(): SpeechSynthesisVoice | null {
   if (voicesReady) return voicesReady;

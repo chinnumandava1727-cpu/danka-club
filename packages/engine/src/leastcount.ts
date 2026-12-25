@@ -83,6 +83,8 @@ export type LcStep = 'discard' | 'pick';
 export interface LcPlayer {
   uid: string;
   name: string;
+  /** The picture they chose (a number; the app has the pictures). Computer players have none. */
+  avatar?: number;
   connected: boolean;
   hand: string[];
   /** Cumulative tournament score. */
@@ -613,6 +615,8 @@ export function lcOnDeadline(st: LcState, now: number): LcEvent[] {
 
 export interface LcSeatView {
   name: string;
+  /** The picture they chose, if their app sent one. */
+  avatar?: number;
   bot: boolean;
   connected: boolean;
   isAdmin: boolean;
@@ -688,7 +692,7 @@ export function lcViewFor(st: LcState, uid: string): LcView {
     deadline: st.deadline,
     callOff: st.callOff,
     players: st.players.map((p, i) => ({
-      name: p.name, bot: isBotUid(p.uid), connected: p.connected, isAdmin: p.uid === st.adminUid, isDealer: i === st.dealer && st.phase !== 'lobby',
+      name: p.name, avatar: p.avatar, bot: isBotUid(p.uid), connected: p.connected, isAdmin: p.uid === st.adminUid, isDealer: i === st.dealer && st.phase !== 'lobby',
       total: p.total, out: p.out, outRound: p.outRound, left: p.left, inRound: p.inRound, cardCount: p.hand.length,
     })),
     hand: me ? me.hand.slice() : [],

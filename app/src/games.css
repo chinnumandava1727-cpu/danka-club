@@ -1,27 +1,30 @@
 /* Shared by all games: the first page (choose a game) and each game's page. Each game's own table styles load with that game. */
-.k-ava{display:block; background:url(/art/avatars.webp) 0 0/500% 200% no-repeat; border-radius:50%; flex:none}
-#home{overflow-y:auto; padding:16px 16px 18px; gap:13px}
+.k-ava{display:block; background:url(/art/avatars.webp) 0 0/600% 200% no-repeat; border-radius:50%; flex:none} .k-ava.fill{width:100%; height:100%}
+#home{overflow-y:auto; padding:16px 16px 18px; gap:14px; background:radial-gradient(70% 34% at 50% 4%,rgba(255,196,107,.17),transparent), radial-gradient(90% 46% at 100% 62%,rgba(126,84,255,.14),transparent), radial-gradient(90% 46% at 0% 84%,rgba(70,120,255,.13),transparent), var(--night)}
 #home .home-top{display:flex; align-items:center; justify-content:space-between}
 .me-chip{display:flex; align-items:center; gap:10px; text-align:left; padding:4px 14px 4px 4px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid var(--line)}
 .me-chip .k-ava{box-shadow:0 0 0 2px var(--brass)}
 .me-chip b{display:block; font-size:15px; line-height:1.15; max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap} .me-chip small{font-size:11px; color:var(--muted)}
-.home-title{text-align:center} .home-title h1{margin:0; font:800 32px/1 var(--display); letter-spacing:.05em; color:var(--brass-2)} .home-title p{margin:3px 0 0; font-size:14px; color:var(--muted)}
+.home-title{text-align:center} .home-title h1{margin:0; font:800 31px/1 var(--display); letter-spacing:.17em; text-indent:.17em; background:linear-gradient(180deg,#fff 12%,#FFE6A8 48%,#D9A34A 92%); -webkit-background-clip:text; background-clip:text; color:transparent} .home-title p{margin:3px 0 0; font-size:14px; color:var(--muted)}
 .game-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px; flex:1; min-height:300px; grid-auto-rows:1fr}
-.game-card{position:relative; overflow:hidden; border-radius:20px; min-height:146px; text-align:left; border:1px solid rgba(226,184,101,.35); box-shadow:0 10px 24px rgba(0,0,0,.45); transition:transform .12s}
-.game-card:active{transform:scale(.97)}
-.game-card img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 30%}
-.game-card .gc-t{position:absolute; left:0; right:0; bottom:0; padding:34px 12px 10px; background:linear-gradient(180deg,transparent,rgba(5,4,10,.93) 58%)}
-.gc-t b{display:block; font:800 21px/1.05 var(--display); color:#FFF6E2} .gc-t small{font-size:11px; color:#D8CDBB}
-.join-bar{display:flex; align-items:center; gap:13px; width:100%; padding:13px 16px; border-radius:18px; text-align:left; background:var(--night-2); border:1px solid var(--line)}
+.game-card{position:relative; overflow:hidden; border-radius:24px; min-height:158px; text-align:left; background:#0B0D14; box-shadow:0 14px 30px rgba(0,0,0,.55); transition:transform .14s cubic-bezier(.3,1.3,.5,1); animation:home-in .5s cubic-bezier(.2,.9,.3,1.1) both}
+.game-card::after{content:""; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 1px rgba(255,255,255,.14), inset 0 1px 0 rgba(255,255,255,.26); pointer-events:none}
+.game-card:nth-child(2){animation-delay:.06s} .game-card:nth-child(3){animation-delay:.12s} .game-card:nth-child(4){animation-delay:.18s}
+@keyframes home-in{from{opacity:0; transform:translateY(22px) scale(.95)}} .reduce .game-card{animation:none}
+.game-card:active{transform:scale(.96)}
+.game-card img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 38%}
+.game-card .gc-t{position:absolute; left:0; right:0; bottom:0; padding:44px 14px 12px; background:linear-gradient(180deg,transparent,rgba(5,6,10,.9) 62%)}
+.gc-t b{display:block; font:700 21px/1.1 var(--display); color:#fff} .gc-t small{display:block; margin-top:2px; font-size:11.5px; line-height:1.35; color:rgba(255,255,255,.66)}
+.join-bar{display:flex; align-items:center; gap:13px; width:100%; padding:14px 16px; border-radius:20px; text-align:left; background:rgba(255,255,255,.055); box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
 .join-bar svg{width:24px; height:24px; fill:none; stroke:var(--marigold); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none} .join-bar span{flex:1} .join-bar b{display:block; font:800 17px/1.15 var(--display)} .join-bar small{font-size:12px; color:var(--muted)}
 #hub{background:var(--night); overflow-y:auto}
-.hub-hero{position:relative; height:232px; flex:none; overflow:hidden} .hub-hero img{width:100%; height:100%; object-fit:cover; object-position:50% 25%} .hub-hero::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(11,18,32,.25),transparent 35%,var(--night) 97%)}
-.hub-hero .icon-btn{position:absolute; left:14px; top:14px; z-index:2} .hub-hero div{position:absolute; left:18px; bottom:6px; z-index:2} .hub-hero h2{margin:0; font:800 36px/1 var(--display); color:#FFF6E2} .hub-hero p{margin:3px 0 0; font-size:13.5px; color:#D8CDBB}
+.hub-hero{position:relative; height:272px; flex:none; overflow:hidden} .hub-hero img{width:100%; height:100%; object-fit:cover; object-position:50% 40%} .hub-hero::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(9,11,17,.35),transparent 32%,var(--night) 97%)}
+.hub-hero .icon-btn{position:absolute; left:14px; top:14px; z-index:2} .hub-hero div{position:absolute; left:18px; bottom:6px; z-index:2} .hub-hero h2{margin:0; font:800 38px/1 var(--display); color:#fff} .hub-hero p{margin:3px 0 0; font-size:13.5px; color:rgba(255,255,255,.66)}
 .hub-body{display:flex; flex-direction:column; gap:12px; padding:10px 16px 20px}
 #hub .tile{padding:12px 14px; border-radius:18px} #hub .tile .t-ic{width:44px; height:44px} #hub .tile b{font-size:18.5px} #hub .tile > span > span{font-size:12.5px} #hub .tiles{gap:9px}
 #hub .tile.learn.hot{border-color:var(--marigold); background:rgba(244,163,0,.1)}
-.ava-pick{display:grid; grid-template-columns:repeat(5,1fr); gap:9px; justify-items:center} .ava-pick button{padding:3px; border-radius:50%; opacity:.72} .ava-pick button.on{opacity:1; box-shadow:0 0 0 3px var(--marigold)}
-@media (max-height:700px){ .hub-hero{height:168px} #home{gap:10px} .game-card{min-height:124px} .home-title h1{font-size:26px} }
+.ava-pick{display:grid; grid-template-columns:repeat(6,1fr); gap:6px 2px; justify-items:center} .ava-pick button{padding:3px; border-radius:50%; opacity:.72} .ava-pick button.on{opacity:1; box-shadow:0 0 0 3px var(--marigold)}
+@media (max-height:700px){ .hub-hero{height:168px} #home{gap:10px} .game-card{min-height:136px} .home-title h1{font-size:26px} }
 @media (max-width:350px){ .gc-t b{font-size:18px} }
 
 #app{overflow:clip}

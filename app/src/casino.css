@@ -1,54 +1,51 @@
 /* ============ Upright "Classic Casino" table ============
    #app.casino is a fixed 430px-wide frame (height 740–960, see lib/tableFrame.ts) scaled to the screen.
-   Everything here is in those design pixels. Black padded rail, wood racetrack, green baize. */
+   Everything here is in those design pixels. Padded rail, wood racetrack and cloth in the chosen table design (looks.css). */
 #app.casino{position:fixed; left:0; top:0; overflow:clip; max-width:none; margin:0; border:0; border-radius:0; box-shadow:none; transform-origin:0 0;
-  background:radial-gradient(90% 70% at 50% 40%, #2C2618 0%, #14110B 58%, #070604 100%)}
+  background:var(--room)}
 #app.casino #table{background:transparent}
 
-/* rail, wood racetrack and baize: an upright stadium */
+/* The table and the hall round it: one picture in the chosen design (lib/looks.ts), stretched so its table fills the screen from 46px
+   below the top to 104px above the bottom (your cards lie on its near edge); the seats sit on its rail (lib/tableGeo.ts), on a phone of any height. */
 .casino #table-area{position:absolute; inset:0; flex:none}
-.casino .rail{position:absolute; left:62px; right:62px; top:84px; bottom:226px; border-radius:153px;
-  background:radial-gradient(140% 120% at 30% 20%, #3A3A3E, #161618 55%, #0A0A0B);
-  box-shadow:0 26px 55px rgba(0,0,0,.75), inset 0 2px 1px rgba(255,255,255,.18), inset 0 -4px 8px rgba(0,0,0,.6)}
-.casino .rail::before{content:''; position:absolute; inset:5px; border-radius:inherit; border:1.5px dashed rgba(255,255,255,.12)}
-.casino .rail::after{content:''; position:absolute; inset:12px; border-radius:141px; border:7px solid; border-color:#9A6232 #6B3F1F #4E2C14 #6B3F1F; box-shadow:inset 0 0 0 1px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.6)}
-#app.casino .felt{position:absolute; inset:auto; left:81px; right:81px; top:103px; bottom:245px; border-radius:134px; overflow:hidden;
-  background:radial-gradient(110% 75% at 35% 30%, #2B5A93 0%, #1A3C6A 45%, #0C2244 100%); box-shadow:inset 0 0 45px rgba(0,0,0,.6)}
-#app.casino .felt::before{inset:20px; border-radius:114px; border:2px solid rgba(255,214,120,.35)}
-#app.casino .felt::after{display:none}
-.casino .felt-logo{position:absolute; left:50%; bottom:46px; transform:translateX(-50%); font:800 15px var(--display); letter-spacing:.3em; color:rgba(255,214,120,.16); white-space:nowrap}
-:root[data-table="maroon"] #app.casino .felt{background:radial-gradient(110% 75% at 35% 30%, #8A2A3A 0%, #5A1E2A 45%, #3B111B 100%)}
+.casino .rail{--s:calc(100% - 150px); position:absolute; left:0; width:430px; top:calc(46px - var(--s) * .126); height:calc(var(--s) * 1.4436); background:var(--table-pic, none) 0 0/100% 100% no-repeat}
+#app.casino .felt{position:absolute; inset:auto; left:81px; right:81px; top:103px; bottom:245px; background:none; border-radius:0; box-shadow:none; overflow:visible}
+#app.casino .felt::before, #app.casino .felt::after{display:none}
+.casino .felt-logo{position:absolute; left:50%; bottom:98px; transform:translateX(-50%); font:700 10.5px var(--display); letter-spacing:.28em; text-indent:.28em; color:rgba(255,255,255,.26); white-space:nowrap}
 
 /* top bar: leave + room code on the left, tools on the right */
 #app.casino .topbar{position:absolute; left:0; right:0; top:0; height:56px; background:none; z-index:20; pointer-events:none}
 #app.casino .topbar > *{pointer-events:auto}
 #app.casino .topbar .signal{margin-left:auto}
-#app.casino .topbar .icon-btn{background:rgba(18,28,46,.85); border:1px solid rgba(255,255,255,.08)}
+#app.casino .topbar .icon-btn{border:0; border-radius:50%; background:linear-gradient(180deg,rgba(var(--ink),.86),rgba(var(--ink-2),.9)); box-shadow:inset 0 0 0 1px var(--hair), inset 0 1px 0 rgba(255,255,255,.14), 0 6px 14px rgba(0,0,0,.45)}
+#app.casino .room-chip{border:0; border-radius:999px; padding:7px 13px; color:#fff; letter-spacing:.14em; background:rgba(var(--ink-2),.84); box-shadow:inset 0 0 0 1px var(--hair)}
 
 /* centre: deck and pot side by side, then stake, Well Cut, clock and status */
 #app.casino .center{left:50%; top:var(--cy, 400px); gap:6px; z-index:4; width:240px}
 .casino .pot-row{display:flex; align-items:center; gap:12px}
 #app.casino #deck{width:44px; height:62px}
-#app.casino .pot{flex-direction:row; gap:8px; padding:4px 14px 4px 12px; background:rgba(5,9,16,.72); border-color:rgba(226,184,101,.55); box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#app.casino .pot{flex-direction:row; gap:8px; padding:4px 14px 4px 12px; background:linear-gradient(180deg,rgba(var(--ink),.95),rgba(var(--ink-2),.95)); border-color:var(--acc); box-shadow:0 4px 14px rgba(0,0,0,.4)}
 #app.casino .pot b{font-size:22px}
 #app.casino .stake{font-size:10.5px}
 #app.casino .stake .fp{font-size:10px}
 #app.casino .deal-prompt{min-height:0; font-size:12px}
 #app.casino .deal-prompt:empty{display:none}
-#app.casino .center .hand-no{order:9; margin:0; display:flex; align-items:center; gap:5px; padding:2px 10px; border-radius:999px; background:rgba(5,9,16,.5); font-size:11px; color:rgba(245,239,227,.8); font-weight:700}
-#app.casino .status-line{max-width:200px; padding:5px 12px; border-radius:14px; background:rgba(5,9,16,.66); color:var(--ivory); font-size:12px; font-weight:700; line-height:1.35; text-align:center}
+#app.casino .center .hand-no{order:9; margin:0; display:flex; align-items:center; gap:5px; padding:2px 10px; border-radius:999px; background:rgba(var(--ink-2),.5); font-size:11px; color:rgba(245,239,227,.8); font-weight:700}
+#app.casino .status-line{max-width:200px; padding:5px 12px; border-radius:14px; background:rgba(var(--ink-2),.66); color:var(--ivory); font-size:12px; font-weight:700; line-height:1.35; text-align:center}
 #app.casino .status-line:empty{display:none}
-#app.casino .status-line.mine{color:#1A1206; background:linear-gradient(135deg,#FFC64D,#F4A300)}
+#app.casino .status-line.mine{color:var(--acc-ink); background:linear-gradient(180deg,var(--acc-2),var(--acc)); box-shadow:0 6px 20px rgba(var(--glow),.4)}
 
 /* seats on the rail */
 #app.casino .seat{width:92px; gap:0; z-index:6}
 #app.casino .av-wrap{width:52px; height:52px}
-#app.casino .av{width:44px; height:44px; font-size:15px; border:2.5px solid rgba(255,255,255,.9); box-shadow:0 4px 10px rgba(0,0,0,.55)}
-.casino .plate{margin-top:3px; min-width:82px; padding:2px 7px 3px; border-radius:10px; text-align:center; background:linear-gradient(180deg,#1C1C1F,#0B0B0C); border:1px solid rgba(226,184,101,.55)}
+#app.casino .av{width:48px; height:48px; font-size:15px; border:2.5px solid var(--acc); overflow:hidden; padding:0; box-shadow:0 2px 3px rgba(0,0,0,.6), 0 12px 20px rgba(0,0,0,.5)}
+#app.casino .seat.turn .av, #app.casino .me.turn .av{box-shadow:0 0 0 3px rgba(var(--glow),.32), 0 0 30px rgba(var(--glow),.85)}
+.casino .plate{position:relative; z-index:2; margin-top:-5px; min-width:82px; padding:2px 7px 3px; border-radius:12px; text-align:center; background:linear-gradient(180deg,rgba(var(--ink),.95),rgba(var(--ink-2),.95)); box-shadow:inset 0 0 0 1px var(--hair), inset 0 1px 0 rgba(255,255,255,.12), 0 8px 16px rgba(0,0,0,.5)}
 #app.casino .seat .nm{font-size:11.5px; max-width:80px; margin:0 auto}
 #app.casino .seat .co{font-size:13px}
 #app.casino .seat .tag{position:absolute; top:-8px; left:50%; transform:translateX(-50%); z-index:3; white-space:nowrap; font-size:9px; padding:1px 6px}
-#app.casino .seat.turn .plate{border-color:var(--marigold); box-shadow:0 0 12px rgba(244,163,0,.45)}
+#app.casino .seat.turn .plate{box-shadow:inset 0 0 0 1.5px var(--acc), 0 8px 16px rgba(0,0,0,.5)}
+#app.casino .seat .co{color:#fff; font-weight:700}
 #app.casino .seat .minis{top:8px; height:28px}
 #app.casino .seat.sl .minis{left:68px; right:auto} #app.casino .seat.sr .minis{right:68px; left:auto}
 #app.casino .mini{width:18px; height:26px}
@@ -61,27 +58,34 @@
 
 /* coins each player has put in this game, poker style */
 .casino .pile-at{position:absolute; transform:translate(-50%,-50%); display:flex; align-items:center; gap:4px; z-index:5; pointer-events:none; min-width:4px; min-height:4px}
-.casino .pile{position:relative; width:18px; height:24px}
-.casino .pile i{position:absolute; left:0; width:18px; height:7px; border-radius:50%; border:1px solid rgba(255,255,255,.85); box-shadow:0 1px 0 rgba(0,0,0,.5)}
-.casino .pile i:nth-child(3n+1){background:#C8102E} .casino .pile i:nth-child(3n+2){background:#1F5FBF} .casino .pile i:nth-child(3n){background:#E2B865}
+.casino .pile{position:relative; width:22px; height:26px}
+.casino .pile i{position:absolute; left:0; width:22px; height:19px; margin-bottom:-3px; background:url(/art/chips.webp) calc(1 / 6 * 100%) 0/700% 100% no-repeat}
+.casino .pile i:nth-child(3n+2){background-position-x:calc(3 / 6 * 100%)} .casino .pile i:nth-child(3n){background-position-x:calc(5 / 6 * 100%)}
+#app.casino .fly.chip{width:26px; height:23px; border:0; border-radius:0; box-shadow:none; background:url(/art/chips.webp) calc(5 / 6 * 100%) 0/700% 100% no-repeat}
 .casino .pile-at b{font:800 11.5px var(--display); padding:1px 6px; border-radius:8px; background:rgba(0,0,0,.6); color:#FFF1C9}
 
 /* you, below the table: avatar and coins on the left, cards in the middle, bank on the right */
 #app.casino .me{position:absolute; left:0; right:0; bottom:78px; height:150px; padding:0; display:block; z-index:8}
 #app.casino .me-left{left:10px; bottom:4px; width:auto; flex-direction:row; align-items:center; gap:6px}
 #app.casino .me-left .av-wrap{width:56px; height:56px}
-#app.casino .me-left .av{width:48px; height:48px; font-size:16px}
+#app.casino .me-left .av{width:52px; height:52px; font-size:16px}
 .casino .me-info{display:flex; flex-direction:column; align-items:flex-start; gap:2px}
 .casino .me-info b{font-size:12px; max-width:64px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 #app.casino .me-info .co{font-size:17px}
 .casino .me-cards{position:absolute; left:50%; bottom:0; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center}
-#app.casino .hand-name{font-size:14px; color:var(--marigold); text-shadow:0 2px 6px #000; min-height:18px; white-space:nowrap}
+#app.casino .hand-name{font-size:14px; color:var(--acc-2); text-shadow:0 2px 6px #000; min-height:18px; white-space:nowrap}
 #app.casino #my-cards{height:118px; cursor:default; touch-action:auto}
 #app.casino .bank-btn{position:absolute; right:12px; bottom:86px; z-index:20; height:50px; min-width:62px; flex-direction:column; justify-content:center; gap:1px; border-radius:14px; font:800 12.5px var(--display); padding:0 10px}
 #app.casino .bank-btn svg{width:18px; height:18px}
 
 /* action buttons along the bottom */
-#app.casino .actions{position:absolute; left:0; right:0; bottom:0; z-index:20; padding:8px 10px 12px}
+#app.casino .actions{position:absolute; left:0; right:0; bottom:0; z-index:20; padding:10px 10px 13px; border:0; background:linear-gradient(0deg,rgba(var(--ink-2),.96) 40%,rgba(var(--ink-2),0))}
+#app.casino .ab{border:0; border-radius:17px; font:700 16px/1.1 var(--display); color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.34), inset 0 -3px 0 rgba(0,0,0,.22), 0 8px 18px rgba(0,0,0,.48); transition:transform .09s, filter .2s, opacity .2s}
+#app.casino .ab:active{transform:translateY(2px) scale(.975); filter:brightness(1.1)}
+#app.casino .ab small{font:600 11px var(--body)}
+#app.casino .ab.pack{background:linear-gradient(180deg,#FF5C6C,#CE1F3B)} #app.casino .ab.see{background:linear-gradient(180deg,#4F95FF,#1F57DB)} #app.casino .ab.show{background:linear-gradient(180deg,#A170FF,#6430DC)}
+#app.casino .ab.chaal, #app.casino .ab.cut-stop{color:var(--acc-ink); background:linear-gradient(180deg,var(--acc-2),var(--acc)); text-shadow:none} #app.casino .ab.chaal small{color:inherit}
+#app.casino .ab.raise{background:linear-gradient(180deg,rgb(var(--ink)),rgb(var(--ink-2))); box-shadow:inset 0 0 0 1.5px var(--acc), 0 8px 18px rgba(0,0,0,.48)}
 #app.casino #dealer-btn{z-index:7}
 
 /* the Well Cut timing bar sits over the middle of the table */
@@ -91,8 +95,30 @@
 /* bigger suits on smaller cards: keep the big suit clear of the corner */
 #app.casino #my-cards.n4 .cf .cbig{font-size:40px}
 
-/* the dealer's button: it breathes until pressed */
-#app.casino .deal-now{animation:deal-now 1s ease-in-out infinite alternate}
-@keyframes deal-now{to{transform:scale(1.025); filter:brightness(1.14)}}
+#app.casino #table{overflow:clip}
+
+/* faces, tags and your own corner */
+#app.casino .av-wrap{width:60px; height:60px} #app.casino .seat .av{width:55px; height:55px}
+#app.casino .seat .tag{top:-6px; padding:2px 8px; border-radius:999px; font:700 9.5px/1.3 var(--display); letter-spacing:.05em; box-shadow:0 3px 8px rgba(0,0,0,.5)}
+#app.casino .tag{border:0} #app.casino .tag.blind{color:#fff; background:#2B62E0} #app.casino .tag.seen{color:#241704; background:#FFC25C} #app.casino .tag.packed, #app.casino .tag.out{color:#fff; background:#4A4F5E}
+#app.casino .dot:not(.amber){display:none}
+#app.casino .signal i{background:#8FD0FF} #app.casino .signal.fair i:nth-child(3), #app.casino .signal.poor i:nth-child(n+2){background:rgba(255,255,255,.2)} #app.casino .signal.poor i:first-child{background:#FFB547} #app.casino .signal.offline i{background:#FF4D4F}
+#app.casino .me-left{padding:3px 12px 3px 3px; border-radius:34px 16px 16px 34px; background:linear-gradient(180deg,rgba(var(--ink),.9),rgba(var(--ink-2),.9)); box-shadow:inset 0 0 0 1px var(--hair), 0 10px 20px rgba(0,0,0,.45)}
+#app.casino .me-left .av-wrap{width:58px; height:58px} #app.casino .me-info .co{color:#fff; font-weight:700}
+#app.casino .bank-btn{color:#fff; border:0; background:linear-gradient(180deg,rgba(var(--ink),.94),rgba(var(--ink-2),.94)); box-shadow:inset 0 0 0 1px var(--hair), 0 10px 20px rgba(0,0,0,.45)} #app.casino .bank-btn svg{stroke:var(--acc)}
+#app.casino .ab.ab[disabled]{opacity:1; filter:none; color:rgba(255,255,255,.46); background:linear-gradient(180deg,rgba(var(--ink),.94),rgba(var(--ink-2),.94)); box-shadow:inset 0 0 0 1px var(--hair)}
+#app.casino #table-area.many .av-wrap{width:50px; height:50px} #app.casino #table-area.many .seat .av{width:46px; height:46px}
+
 /* the "Well Cut / missed" card only informs: a tap goes through it to the deck */
 #app.casino .cutbar-panel.missed, #app.casino .cutbar-panel.won{pointer-events:none}
+#app.casino .av{position:relative} #app.casino .av .k-ava.fill{position:absolute; inset:-1px; width:auto; height:auto}
+
+/* the dealer's button: it breathes until pressed */
+#app.casino .deal-now{animation:deal-now 1s ease-in-out infinite alternate}
+@keyframes deal-now{to{transform:scale(1.03)}}
+
+/* smooth metal coins (public/art/chips.webp): the piles, the coin beside a balance, the dealer's coin */
+#app.casino .pile{width:26px; height:30px} #app.casino .pile i{width:26px; height:23px; margin-bottom:-4px}
+#app.casino #dealer-btn{width:34px; height:30px; border:0; border-radius:0; box-shadow:none; font-size:0; background:url(/art/chips.webp) 100% 0/700% 100% no-repeat}
+#app.casino .plate .co::before, #app.casino .me-info .co::before{content:""; display:inline-block; width:17px; height:15px; margin:0 3px 0 -4px; vertical-align:-2px; background:url(/art/chips.webp) 83.33% 0/700% 100% no-repeat}
+#app.casino .me-info .co::before{width:20px; height:17.5px; margin-left:-1px}

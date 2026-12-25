@@ -1,46 +1,46 @@
 /* RUMMY: plum felt, carved rosewood, gold. Everything here is scoped to this game. */
 .g-rummy{display:contents}
-#app.g-rummy-frame{position:fixed; left:0; top:0; overflow:clip; max-width:none; margin:0; border:0; border-radius:0; box-shadow:none; transform-origin:0 0; background:#120B16}
+#app.g-rummy-frame{position:fixed; left:0; top:0; overflow:clip; max-width:none; margin:0; border:0; border-radius:0; box-shadow:none; transform-origin:0 0; background:var(--room)}
 #app.g-rummy-frame .g-rummy .screen{transition:none}
-.g-rummy .rm-table{position:absolute; inset:0; overflow:hidden; background:#120B16; color:#F4ECDD; touch-action:none}
-.g-rummy #lobby{background:radial-gradient(120% 70% at 50% 0%,#3A1A5E 0%,#1A0D2C 55%,#0C0714 100%)}
+.g-rummy .rm-table{position:absolute; inset:0; overflow:clip; background:var(--room); color:#F4ECDD; touch-action:none}
+.g-rummy #lobby{background:radial-gradient(120% 60% at 50% 0%,#2A1750 0%,#0F0A1C 55%,#08070D 100%)}
 .g-rummy .rm-fan{position:absolute; top:44px; left:50%; width:18px; height:26px; z-index:1}
 .g-rummy .rm-fan .k-card{position:absolute; left:0; transform-origin:50% 120%; box-shadow:0 1px 2px rgba(0,0,0,.5)}
 .g-rummy .k-seat.top .rm-fan{left:calc(100% + 2px); top:16px} .g-rummy .k-seat.left .rm-fan{left:calc(100% - 4px); top:18px} .g-rummy .k-seat.right .rm-fan{left:-16px; top:18px}
 .g-rummy .rm-mid{position:absolute; left:50%; top:97px; width:440px; margin-left:-220px; display:flex; flex-direction:column; align-items:center; z-index:3}
-.g-rummy .rm-info{font:700 10px var(--display); letter-spacing:.13em; color:rgba(240,208,130,.8); margin-bottom:6px}
+.g-rummy .rm-info{font:700 10px var(--display); letter-spacing:.13em; color:rgba(255,255,255,.62); margin-bottom:6px}
 .g-rummy .rm-piles{display:flex; gap:26px; padding-left:22px}
-.g-rummy .rm-pile{position:relative; width:62px; height:86.8px; border-radius:7px}
+.g-rummy .rm-pile{position:relative; width:62px; height:86.8px; border-radius:9px}
 .g-rummy .rm-pile.closed .k-card{position:absolute; left:0; top:0}
 .g-rummy .rm-pile .d3{transform:translate(-2.4px,2.6px)} .g-rummy .rm-pile .d2{transform:translate(-1.2px,1.3px)}
 .g-rummy .rm-wildcard{position:absolute; left:-27px; top:8px; width:62px; height:87px; transform:rotate(-90deg) translateX(0); transform-origin:50% 50%}
 .g-rummy .rm-pile.closed em{position:absolute; right:-9px; top:-9px; min-width:23px; height:21px; padding:0 5px; border-radius:11px; display:grid; place-items:center; font:800 11px var(--display); color:#241500; background:#FFE08A; box-shadow:0 2px 5px rgba(0,0,0,.5)}
-.g-rummy .rm-pile.open{background:rgba(0,0,0,.2); box-shadow:inset 0 0 0 1.5px rgba(240,208,130,.3)}
-.g-rummy .rm-pile.fin{display:grid; place-items:center; background:rgba(0,0,0,.22); box-shadow:inset 0 0 0 1.5px rgba(240,208,130,.5)} .g-rummy .rm-pile.fin span{font:800 12px var(--display); letter-spacing:.06em; color:rgba(255,217,119,.85); transform:rotate(-52deg)} .g-rummy .rm-pile.fin .k-card{position:absolute; left:0; top:0}
-.g-rummy .rm-pile::after{content:""; position:absolute; inset:-5px; border-radius:12px; border:2.5px solid #FFD35C; opacity:0; pointer-events:none}
+.g-rummy .rm-pile.open{background:rgba(0,0,0,.2); box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.2)}
+.g-rummy .rm-pile.fin{display:grid; place-items:center; background:rgba(0,0,0,.22); box-shadow:inset 0 0 0 1.5px var(--acc)} .g-rummy .rm-pile.fin span{font:800 12px var(--display); letter-spacing:.06em; color:var(--acc-2); transform:rotate(-52deg)} .g-rummy .rm-pile.fin .k-card{position:absolute; left:0; top:0}
+.g-rummy .rm-pile::after{content:""; position:absolute; inset:-5px; border-radius:12px; border:2.5px solid var(--acc-2); opacity:0; pointer-events:none}
 .g-rummy .rm-pile.can::after{animation:rummy-can 1s ease-in-out infinite alternate} .g-rummy .rm-pile.over::after{opacity:1; transform:scale(1.08); box-shadow:0 0 26px rgba(255,211,92,.8)} .g-rummy .rm-pile.over{transform:scale(1.05)}
 .g-rummy .rm-pile.ready::after{animation:rummy-can .6s ease-in-out infinite alternate}
 @keyframes rummy-can{from{opacity:.25}to{opacity:1; transform:scale(1.03)}}
 .g-rummy .rm-pile.shuf .d1{animation:rummy-sa .4s ease 2} .g-rummy .rm-pile.shuf .d2{animation:rummy-sb .4s ease 2}
 @keyframes rummy-sa{50%{transform:translate(26px,-5px) rotate(9deg)}} @keyframes rummy-sb{50%{transform:translate(-26px,-5px) rotate(-9deg)}}
-.g-rummy .rm-cap{display:flex; gap:26px; padding-left:22px; margin:5px 0 6px} .g-rummy .rm-cap span{width:62px; text-align:center; font-size:10px; font-weight:700; color:rgba(240,225,200,.75); white-space:nowrap} .g-rummy .rm-cap b{color:#FFD977; font-size:12px}
+.g-rummy .rm-cap{display:flex; gap:26px; padding-left:22px; margin:5px 0 6px} .g-rummy .rm-cap span{width:62px; text-align:center; font-size:10px; font-weight:700; color:rgba(255,255,255,.66); white-space:nowrap} .g-rummy .rm-cap b{color:var(--acc-2); font-size:12px}
 .g-rummy .rm-me{position:absolute; left:47px; top:340px; z-index:5} .g-rummy .rm-me .k-seat{transform:translate(-50%,-34px)}
 .g-rummy .rm-acts{position:absolute; right:10px; bottom:122px; display:flex; align-items:center; gap:8px; z-index:6}
-.g-rummy .rm-points{padding:6px 12px; border-radius:10px; font-size:11.5px; font-weight:700; color:#D9CDE6; background:rgba(10,7,16,.8)} .g-rummy .rm-points b{font:800 17px var(--display); color:#FFD977; margin-left:3px}
+.g-rummy .rm-points{padding:6px 12px; border-radius:10px; font-size:11.5px; font-weight:700; color:#D9CDE6; background:rgba(var(--ink-2),.84)} .g-rummy .rm-points b{font:800 17px var(--display); color:var(--acc-2); margin-left:3px}
 .g-rummy .rm-hand{position:absolute; bottom:9px; z-index:7; touch-action:none; cursor:grab}
-.g-rummy .rm-c{position:absolute; left:0; top:0; transition:transform .17s cubic-bezier(.25,.9,.35,1.08); will-change:transform; border-radius:6px; outline-offset:2px}
+.g-rummy .rm-c{position:absolute; left:0; top:0; transition:transform .17s cubic-bezier(.25,.9,.35,1.08); will-change:transform; border-radius:9px; outline-offset:2px}
 .g-rummy .rm-c.wait{opacity:0} .g-rummy .rm-c.moving{cursor:grabbing} .g-rummy .rm-c.moving .k-card{box-shadow:0 16px 26px rgba(0,0,0,.55)}
-.g-rummy .rm-c.sel .k-card{box-shadow:0 0 0 2.5px #FFD35C, 0 10px 18px rgba(0,0,0,.5)}
+.g-rummy .rm-c.sel .k-card{box-shadow:0 0 0 2.5px var(--acc-2), 0 10px 18px rgba(0,0,0,.5)}
 .g-rummy .rm-c.fresh::before{content:""; position:absolute; left:50%; top:-9px; width:9px; height:9px; margin-left:-24px; border-radius:50%; background:#45C4FF; box-shadow:0 0 8px #45C4FF; z-index:2}
 .g-rummy .rm-lab{position:absolute; bottom:-5px; z-index:60; height:17px; border-radius:6px; text-align:center; font:800 10.5px/17px var(--display); white-space:nowrap; overflow:hidden; pointer-events:none; color:#fff; background:rgba(24,18,32,.88)}
-.g-rummy .rm-lab.pure{color:#2A1600; background:linear-gradient(90deg,#FFE08A,#EDB53C)} .g-rummy .rm-lab.seq{background:linear-gradient(90deg,#3F8AE0,#2467B8)} .g-rummy .rm-lab.set{background:linear-gradient(90deg,#9A5DEB,#6A30BE)}
-.g-rummy .rm-lab.none{width:auto; color:#CFC4DC}
+.g-rummy .rm-lab.pure{color:var(--acc-ink); background:linear-gradient(90deg,#FFE08A,#EDB53C)} .g-rummy .rm-lab.seq{background:linear-gradient(90deg,#3F8AE0,#2467B8)} .g-rummy .rm-lab.set{background:linear-gradient(90deg,#9A5DEB,#6A30BE)}
+.g-rummy .rm-lab.none{width:auto; color:rgba(255,255,255,.7)}
 /* result */
-.g-rummy .rm-rj{display:inline-flex; align-items:center; gap:6px; font:700 12px var(--body); color:#CFC4DC}
+.g-rummy .rm-rj{display:inline-flex; align-items:center; gap:6px; font:700 12px var(--body); color:rgba(255,255,255,.7)}
 .g-rummy .rm-rows{display:flex; flex-direction:column; gap:5px} .g-rummy .rm-row{display:grid; grid-template-columns:34px 104px 1fr 44px 62px; align-items:center; gap:9px; padding:5px 11px; border-radius:12px; background:rgba(255,255,255,.045)}
 .g-rummy .rm-row.won{background:linear-gradient(90deg,rgba(255,211,92,.24),rgba(255,211,92,.05)); box-shadow:inset 0 0 0 1px rgba(255,211,92,.5)}
-.g-rummy .rm-row .who b{display:block; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .g-rummy .rm-row em{display:inline-block; margin-right:4px; padding:1px 6px; border-radius:5px; font:800 9.5px var(--display); background:rgba(200,32,47,.55); color:#fff} .g-rummy .rm-row em.won{color:#2A1600; background:#FFD35C}
-.g-rummy .rm-row .cards{display:flex; flex-wrap:wrap; gap:5px 9px} .g-rummy .rm-row .cards i{font-size:11.5px; color:#A99DB8} .g-rummy .rm-row .g{display:flex; padding-right:13px} .g-rummy .rm-row .g .k-card{margin-right:-13px} .g-rummy .rm-row .k-card.wild::after{width:36%; font-size:7px}
-.g-rummy .rm-row .pt, .g-rummy .rm-row .ct{text-align:right; line-height:1.05} .g-rummy .rm-row .pt b, .g-rummy .rm-row .ct b{display:block; font:800 17px var(--display)} .g-rummy .rm-row small{font-size:9.5px; color:#A99DB8} .g-rummy .rm-row .ct b{color:#FF9AA0} .g-rummy .rm-row .ct.up b{color:#FFD977}
+.g-rummy .rm-row .who b{display:block; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis} .g-rummy .rm-row em{display:inline-block; margin-right:4px; padding:1px 6px; border-radius:5px; font:800 9.5px var(--display); background:rgba(200,32,47,.55); color:#fff} .g-rummy .rm-row em.won{color:var(--acc-ink); background:var(--acc-2)}
+.g-rummy .rm-row .cards{display:flex; flex-wrap:wrap; gap:5px 9px} .g-rummy .rm-row .cards i{font-size:11.5px; color:rgba(255,255,255,.56)} .g-rummy .rm-row .g{display:flex; padding-right:13px} .g-rummy .rm-row .g .k-card{margin-right:-13px} .g-rummy .rm-row .k-card.wild::after{width:36%; font-size:7px}
+.g-rummy .rm-row .pt, .g-rummy .rm-row .ct{text-align:right; line-height:1.05} .g-rummy .rm-row .pt b, .g-rummy .rm-row .ct b{display:block; font:800 17px var(--display)} .g-rummy .rm-row small{font-size:9.5px; color:rgba(255,255,255,.56)} .g-rummy .rm-row .ct b{color:#FF9AA0} .g-rummy .rm-row .ct.up b{color:var(--acc-2)}
 .g-rummy .rm-disc{display:flex; flex-wrap:wrap; gap:7px; margin-bottom:8px}
-.g-rummy .rm-exs{display:flex; gap:22px; margin:4px 0 12px; flex-wrap:wrap} .g-rummy .rm-ex{display:flex; flex-direction:column; align-items:center; gap:4px} .g-rummy .rm-ex > span{display:flex; gap:3px} .g-rummy .rm-ex small{font-size:11px; color:#CFC4DC}
+.g-rummy .rm-exs{display:flex; gap:22px; margin:4px 0 12px; flex-wrap:wrap} .g-rummy .rm-ex{display:flex; flex-direction:column; align-items:center; gap:4px} .g-rummy .rm-ex > span{display:flex; gap:3px} .g-rummy .rm-ex small{font-size:11px; color:rgba(255,255,255,.7)}

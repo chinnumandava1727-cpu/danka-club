@@ -1,0 +1,20 @@
+/* The room every table sits in (all games): colours that follow the chosen table, the walk-up to the table, the light on
+   the player whose turn it is, cards lying in perspective, and shadows under flying cards. Classes start with .stage-. */
+:root{--room:#07090F; --acc:#E3B55C; --acc-2:#FFE6A8; --acc-ink:#241704; --glow:255,196,107; --ink:16,22,38; --ink-2:8,11,20; --hair:rgba(255,255,255,.13)}
+:root[data-table="maroon"]{--room:#0A0607; --glow:255,120,100; --ink:34,17,22; --ink-2:16,8,11}
+:root[data-table="lotus"]{--room:#08050F; --acc:#D9B8FF; --acc-2:#F4E6FF; --acc-ink:#1E0A3C; --glow:176,120,255; --ink:30,19,52; --ink-2:14,8,26}
+:root[data-table="sunset"]{--room:#0D0805; --acc:#F0BE72; --acc-2:#FFE9C2; --glow:255,190,112; --ink:42,26,17; --ink-2:20,12,8}
+:root[data-table="onyx"]{--room:#07080A; --acc:#C6D2E6; --acc-2:#F6F9FF; --acc-ink:#10141C; --glow:150,200,255; --ink:26,29,36; --ink-2:11,13,17}
+
+.stage-pic{animation:stage-walk 1.05s cubic-bezier(.16,.84,.3,1) both; transform-origin:50% 46%}
+@keyframes stage-walk{from{transform:scale(1.34); opacity:0}45%{opacity:1}}
+.stage-spot{will-change:transform; position:absolute; left:0; top:0; width:0; height:0; z-index:1; pointer-events:none; opacity:0; transition:transform .5s cubic-bezier(.3,.85,.3,1), opacity .35s}
+.stage-spot i{position:absolute; left:-150px; top:-122px; width:300px; height:270px; border-radius:50%; background:radial-gradient(closest-side,rgba(var(--glow),.66),rgba(var(--glow),.3) 42%,rgba(var(--glow),0))}
+/* things lying on the table lean away from you, like the table itself */
+.stage-flat{transform:perspective(760px) rotateX(15deg); transform-origin:50% 60%}
+.stage-meter{display:block; height:3px; margin:3px auto 1px; width:100%; border-radius:3px; overflow:hidden; background:rgba(255,255,255,.14)}
+.stage-meter i{display:block; height:100%; border-radius:3px; transform-origin:0 50%; background:var(--acc); transition:transform .6s cubic-bezier(.3,.9,.3,1), background .4s}
+.stage-meter.warm i{background:#FF9E45} .stage-meter.hot i{background:#FF4D5E}
+/* the shadow a flying card throws on the cloth: it slides straight along the table while the card rises above it */
+.stage-shadow{position:absolute; left:0; top:0; border-radius:12px; background:radial-gradient(closest-side,rgba(0,0,0,.62),rgba(0,0,0,.34) 60%,rgba(0,0,0,0)); will-change:transform; pointer-events:none}
+.reduce .stage-pic{animation:none} .reduce .stage-spot{transition:none}

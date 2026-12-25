@@ -1,5 +1,5 @@
 // RUMMY live room: connection, waiting room, table, result, scores, final standings. The server checks every move.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RM_RULES, rmIsJoker, rmPoints, verifyCommitment, type RmMode, type RmView } from '@danka/engine';
 import type { Me } from '../../lib/identity';
 import type { RoomClient } from '../../lib/net';
@@ -7,6 +7,7 @@ import { play } from '../../lib/sound';
 import type { ToastFn } from '../../App';
 import { Avatar } from '../../kit/avatar';
 import { Card, preloadArt } from '../../kit/cards';
+import { openLooks, tableArt } from '../../lib/looks';
 import { say, snd } from '../../kit/sound';
 import { Countdown, EmoDefs, NetBanner, Panel, WaitingRoom, fmt } from '../../kit/ui';
 import { useRoom } from '../../kit/useRoom';
@@ -23,11 +24,21 @@ export function RummyRoom({ me, code, toast, onExit, onSettings, onTraining }: {
   const [sheet, setSheet] = useState<RmSheet>(null);
   const [sortTick, setSortTick] = useState(0);
   const [art, setArt] = useState(false);
-  useEffect(() => { void preloadArt('/art/rummy-table.webp').then(() => setArt(true)); const t = setTimeout(() => setArt(true), 6000); return () => clearTimeout(t); }, []);
+  useEffect(() => { void preloadArt(tableArt('rummy')).then(() => setArt(true)); const t = setTimeout(() => setArt(true), 6000); return () => clearTimeout(t); }, []);
   const fx = useFx(view, room.events, room.tick, {
     toast, onDeal: () => setSheet((s) => (s === 'result' ? null : s)), onResult: () => setSheet((s) => (s === null || s === 'discards' ? 'result' : s)), onSorted: () => setSortTick((n) => n + 1),
   });
-  useEffect(() => { if (view?.phase === 'lobby') setSheet(null); }, [view?.phase]);
+  // the final standings come after the last deal has been celebrated and its result closed (at once if you came back to an ended table)
+  const [done, setDone] = useState(false), seen = useRef<string | null>(null);
+  useEffect(() => {
+    const was = seen.current, ph = view?.phase ?? null;
+    seen.current = ph;
+    if (ph === 'lobby') { setSheet(null); setDone(false); }
+    if (ph !== 'ended') { if (ph === 'playing') setDone(false); return; }
+    if (was === null) { setDone(true); return; }
+    const t = setTimeout(() => setDone(true), 12_000);
+    return () => clearTimeout(t);
+  }, [view?.phase]);
   if (!view || (!art && view.phase !== 'lobby')) return (
     <div className="g-rummy"><section className="screen" id="lobby"><div className="center-msg"><div className="spinner" /><p>{room.status === 'reconnecting' ? 'Reconnecting…' : view ? 'Setting the table…' : `Joining table ${code}…`}</p><button className="btn line" onClick={() => onExit()}>Cancel</button></div></section></div>
   );
@@ -46,13 +57,13 @@ export function RummyRoom({ me, code, toast, onExit, onSettings, onTraining }: {
   return (
     <div className="g-rummy"><EmoDefs />
       <Table view={view} act={api.act} now={api.now} code={code} quality={room.quality} voice={room.voice} talk={room.talk} fx={fx} errN={room.errN} onSheet={setSheet} onSettings={onSettings} mic={api.mic} speaker={api.speaker} emote={api.emote} chat={api.chat} sortTick={sortTick}>
-        <ResultPanel open={sheet === 'result' && !!view.result && !fx.cele} view={view} now={api.now} onNext={api.start} onClose={() => setSheet(null)} onScores={() => setSheet('scores')} />
+        <ResultPanel open={sheet === 'result' && !!view.result && !fx.cele} view={view} now={api.now} onNext={api.start} onClose={() => { setSheet(null); if (view.phase === 'ended') setDone(true); }} onScores={() => setSheet('scores')} />
         <ScoresPanel open={sheet === 'scores'} view={view} onClose={() => setSheet(view.phase === 'reveal' ? 'result' : null)} />
         <RulesPanel open={sheet === 'rules'} view={view} onClose={() => setSheet(null)} />
         <Discards open={sheet === 'discards'} view={view} onClose={() => setSheet(null)} />
         <HostPanel open={sheet === 'host'} view={view} client={client} onClose={() => setSheet(null)} onSettings={onSettings} />
         <LeavePanel open={sheet === 'leave'} view={view} client={client} onExit={onExit} onClose={() => setSheet(null)} />
-        {ended && !fx.cele && !fx.banner && sheet !== 'result' && sheet !== 'scores' && <Final view={view} onExit={onExit} onAgain={api.start} onScores={() => setSheet('scores')} />}
+        {ended && done && !fx.cele && !fx.banner && sheet !== 'result' && sheet !== 'scores' && <Final view={view} onExit={onExit} onAgain={api.start} onScores={() => setSheet('scores')} />}
         {banner}
       </Table>
     </div>
@@ -155,6 +166,7 @@ function HostPanel({ open, view, client, onClose, onSettings }: { open: boolean;
     <Panel open={open} title="Host controls" onClose={onClose}>
       <div className="k-host">
         {view.mode === 'points' && seated < view.tableSize && view.phase !== 'ended' && <button className="k-btn dark" onClick={() => { client.send({ t: 'add_bot' }); onClose(); }}>Add a computer player</button>}
+        <button className="k-btn gold" onClick={() => { onClose(); openLooks(); }}>Table &amp; cards</button>
         <button className="k-btn dark" onClick={() => { onClose(); onSettings(); }}>Sound, vibration and announcer</button>
         <div className="rm">{view.players.map((p, i) => i !== view.you && !p.left && <button key={p.key} className={`k-btn ${sure === i ? 'red' : 'dark'}`} onClick={() => { if (sure === i) { client.send({ t: 'remove_bot', seat: i }); onClose(); } else setSure(i); }}>{sure === i ? `Remove ${p.name}?` : `Remove ${p.name}`}</button>)}</div>
         {view.phase !== 'ended' && <button className={`k-btn ${sure === 'off' ? 'red' : 'dark'}`} disabled={view.callOff} onClick={() => { if (sure === 'off') { client.send({ t: 'call_off' }); onClose(); } else setSure('off'); }}>{view.callOff ? 'This is the last deal' : sure === 'off' ? 'End the game after this deal?' : 'End the game'}</button>}

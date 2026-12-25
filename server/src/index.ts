@@ -186,8 +186,9 @@ export default {
           headers.set('x-uid', me.uid);
           headers.set('x-name', me.name);
           const g = url.searchParams.get('game');
+          headers.delete('x-avatar');
+          if (url.searchParams.has('av') || isNew(g)) headers.set('x-avatar', String(Math.max(0, Math.min(63, Math.floor(Number(url.searchParams.get('av')) || 0)))));
           if (isNew(g)) {
-            headers.set('x-avatar', String(Math.max(0, Math.min(63, Math.floor(Number(url.searchParams.get('av')) || 0)))));
             return newStub(env, g, code).fetch('https://room/ws', { headers });
           }
           const stub = g === 'leastcount' ? lcStub(env, code) : roomStub(env, code);

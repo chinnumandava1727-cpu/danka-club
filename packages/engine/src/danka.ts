@@ -40,6 +40,8 @@ export interface RoundStats {
 export interface Player {
   uid: string;
   name: string;
+  /** The picture they chose (a number; the app has the pictures). Computer players have none. */
+  avatar?: number;
   coins: number;
   /** Total borrowed from the central bank (a liability; §13). */
   loan: number;
@@ -1217,6 +1219,8 @@ export interface PlayerView {
   players: {
     name: string; coins: number; loan: number; status: PlayerStatus; seen: boolean; connected: boolean;
     /** A computer player. */
+    /** The picture they chose, if their app sent one. */
+    avatar?: number;
     bot: boolean;
     cardCount: number; cards: string[] | null; isAdmin: boolean; isDealer: boolean;
     /** Extra Blind actions left (§9), when this player is the only Blind one left. */
@@ -1293,7 +1297,7 @@ export function viewFor(st: State, uid: string): PlayerView {
     cutBar: st.phase === 'cutting' ? st.cutBar : null,
     rules: { blind: st.rules.blindCost, seen: st.rules.seenCost, sideshow: st.rules.sideshowCost, maxLoan: st.rules.maxLoan, startingCoins: st.rules.startingCoins, extraBlinds: st.rules.extraBlindActions, turnSeconds: st.rules.turnSeconds, wellCutZone: st.rules.wellCutZone },
     players: st.players.map((p, i) => ({
-      name: p.name, coins: p.coins, loan: p.loan, status: p.status, seen: p.seen, connected: p.connected, bot: isBotUid(p.uid),
+      name: p.name, avatar: p.avatar, coins: p.coins, loan: p.loan, status: p.status, seen: p.seen, connected: p.connected, bot: isBotUid(p.uid),
       // A Blind player's phone never receives their own cards: only after See (or once the game is over).
       cardCount: p.cards.length, cards: (i === me && (p.seen || over)) || shown.includes(i) ? p.cards.map(cardCode) : null,
       isAdmin: p.uid === st.adminUid, isDealer: i === d,

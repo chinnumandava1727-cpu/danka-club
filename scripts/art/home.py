@@ -1,25 +1,30 @@
-from PIL import Image, ImageFilter, ImageEnhance, ImageDraw
+# The four game pictures on the first page, built from the finished tables, decks and chips.
+from PIL import Image, ImageFilter, ImageEnhance, ImageDraw, ImageChops
+import numpy as np
 A='/home/claude/art/'; O='/home/claude/danka-club/app/public/art/'
-sheet=Image.open(A+'cards/sheet.png').convert('RGBA'); chips=Image.open(A+'chips.png').convert('RGBA')
+chips=Image.open(A+'coins.png').convert('RGBA'); D={l:Image.open(A+f'cards/deck-{l}.png').convert('RGBA') for l in('midnight','maroon','lotus','sunset','onyx')}
 C='A23456789TJQK'
-def card(i):
-    c,r=(int(i[1]),4) if i[0]=='X' else (C.index(i[0]),'shdc'.index(i[1])); return sheet.crop((c*180,r*252,(c+1)*180,(r+1)*252))
-def fan(base,ids,cx,cy,w,spread,gap):
+def card(l,i):
+    c,r=(int(i[1]),4) if i[0]=='X' else (C.index(i[0]),'shdc'.index(i[1])); return D[l].crop((c*180,r*252,(c+1)*180,(r+1)*252))
+W,H=720,560
+def put(b,im,x,y): L=Image.new('RGBA',b.size); L.paste(im,(int(x),int(y))); b.alpha_composite(L)
+def fan(b,l,ids,cx,cy,w,spread,gap):
     n=len(ids)
     for k,i in enumerate(ids):
-        a=(k-(n-1)/2)*spread; im=card(i).resize((w,int(w*1.4)),Image.LANCZOS); pad=Image.new('RGBA',(w*3,w*3)); pad.paste(im,(w,int(w*.8)))
-        im=pad.rotate(-a,Image.BICUBIC,center=(w*1.5,w*2.6)); sh=Image.new('RGBA',im.size,(0,0,0,0)); sh.putalpha(im.getchannel('A').filter(ImageFilter.GaussianBlur(7)).point(lambda v:int(v*.6)))
-        L=Image.new('RGBA',base.size); x=int(cx-w*1.5+(k-(n-1)/2)*gap); y=int(cy-w*1.5)
-        L.paste(sh,(x+3,y+8)); base.alpha_composite(L); L=Image.new('RGBA',base.size); L.paste(im,(x,y)); base.alpha_composite(L)
-W,H=640,440
-def stack(base,c,n,x,y,s):
-    im=chips.crop((c*128,0,(c+1)*128,112)).resize((s,int(s*.875)),Image.LANCZOS)
-    for k in range(n): base.alpha_composite(im,(x,int(y-k*s*.15)))
-for g,src,ids in (('danka','danka.png',['As','Ah','Ad']),('leastcount','leastcount.png',['X0','Ah','2s']),('rummy','rummy2.png',['5h','6h','7h','8h']),('poker','poker.png',['Ah','Kh'])):
-    t=Image.open(A+src).convert('RGBA'); sc=1.75*W/t.width; t=t.resize((int(t.width*sc),int(t.height*sc)),Image.LANCZOS)
-    x=(t.width-W)//2; y=max(0,int(t.height*.47-H*.5)); b=Image.new('RGBA',(W,H),(10,8,14,255)); b.paste(t.crop((x,y,x+W,y+H)),(0,0))
-    v=Image.new('L',(W,H),0); d=ImageDraw.Draw(v); d.ellipse((-140,-160,W+140,H+100),fill=255); v=v.filter(ImageFilter.GaussianBlur(90)); b=Image.composite(b,ImageEnhance.Brightness(b).enhance(.42),v)
-    if g in('poker','danka'): stack(b,1,6,126,262,66); stack(b,3,4,178,288,66); stack(b,5,5,446,268,66)
-    fan(b,ids,W//2,222,122 if len(ids)<4 else 112,12 if len(ids)>2 else 14,38 if len(ids)==3 else 34 if len(ids)==4 else 54)
-    b.convert('RGB').save(O+f'home-{g}.webp',quality=82,method=6)
-ims=[Image.open(O+f'home-{g}.webp') for g in('danka','leastcount','rummy','poker')]; s=Image.new('RGB',(1280,880)); [s.paste(i,((k%2)*640,(k//2)*440)) for k,i in enumerate(ims)]; s.resize((900,619)).save(A+'home.jpg')
+        a=(k-(n-1)/2)*spread; im=card(l,i).resize((w,int(w*1.4)),Image.LANCZOS); P=w*3; pad=Image.new('RGBA',(P,P)); pad.paste(im,(w,int(w*.8))); im=pad.rotate(-a,Image.BICUBIC,center=(w*1.5,w*2.8))
+        al=im.getchannel('A'); x=cx-w*1.5+(k-(n-1)/2)*gap; y=cy-w*1.5
+        for blur,dy,o in((20,26,.55),(5,6,.5)): sh=Image.new('RGBA',im.size,(0,0,0,0)); sh.putalpha(al.filter(ImageFilter.GaussianBlur(blur)).point(lambda v:int(v*o))); put(b,sh,x,y+dy)
+        put(b,im,x,y)
+def stack(b,c,n,x,y,s):
+    im=chips.crop((c*192,0,(c+1)*192,168)).resize((s,int(s*.875)),Image.LANCZOS); sh=Image.new('RGBA',(s*2,s*2)); ImageDraw.Draw(sh).ellipse((s*.4,s*.75,s*1.7,s*1.5),fill=(0,0,0,170)); put(b,sh.filter(ImageFilter.GaussianBlur(s*.1)),x-s*.45,y-s*.55)
+    for k in range(n): put(b,im,x,y-k*s*.155)
+for g,l,dk,ids,glow in (('danka','midnight','midnight',['As','Kh','Qc'],(90,140,255)),('leastcount','onyx','onyx',['X1','Ah','2s'],(150,200,255)),('rummy','lotus','lotus',['Th','Jh','Qh','Kh'],(190,120,255)),('poker','maroon','maroon',['Ah','Kh'],(255,120,100))):
+    t=ImageEnhance.Color(Image.open(A+f'looks/rummy-{l}.png').convert('RGB')).enhance(.88); s=1.5*W/t.width; t=t.resize((int(t.width*s),int(t.height*s)),Image.LANCZOS); x=(t.width-W)//2; y=0
+    b=Image.new('RGB',(W,H),(6,7,11)); b.paste(t.crop((x,y,x+W,min(t.height,H))),(0,40)); b=b.filter(ImageFilter.GaussianBlur(1.6))
+    yy,xx=np.mgrid[0:H,0:W]; r=np.sqrt(((xx-W/2)/(W*.6))**2+((yy-H*.44)/(H*.62))**2); a=np.asarray(b)*np.clip(1.15-.95*r,.1,1.1)[...,None]
+    q=np.clip(1-np.sqrt(((xx-W/2)/300)**2+((yy-230)/220)**2),0,1)[...,None]**1.4; a=a+np.array(glow)*q*.42
+    b=Image.fromarray(a.clip(0,255).astype('uint8')).convert('RGBA')
+    if g in('poker','danka'): stack(b,1,7,92,372,92); stack(b,2 if g=='poker' else 3,4,168,404,92); stack(b,5,5,540,376,92)
+    n=len(ids); fan(b,dk,ids,W//2,268,{2:182,3:160,4:142}[n],{2:14,3:12,4:10}[n],{2:84,3:56,4:41}[n])
+    b.convert('RGB').save(O+f'home-{g}.webp',quality=84,method=6)
+ims=[Image.open(O+f'home-{g}.webp') for g in('danka','leastcount','rummy','poker')]; s=Image.new('RGB',(1440,1120)); [s.paste(i,((k%2)*720,(k//2)*560)) for k,i in enumerate(ims)]; s.resize((1000,778)).save(A+'home.jpg')

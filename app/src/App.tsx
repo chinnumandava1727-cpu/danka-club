@@ -4,6 +4,8 @@ import { createRoom, roomInfo, type GameKind } from './lib/net';
 import { ensureAudio, play } from './lib/sound';
 import { buzz, HAP } from './lib/haptics';
 import { applySettings } from './lib/settings';
+import { applyLook, openLooks, picture, warmLook } from './lib/looks';
+import { LookButton, LookPicker } from './screens/LookPicker';
 import { Room } from './screens/Room';
 // Least Count loads only when someone opens a Least Count room, so Danka players download nothing extra.
 const LeastCountRoom = lazy(() => import('./games/leastcount/LeastCount').then((m) => ({ default: m.LeastCountRoom })));
@@ -23,11 +25,11 @@ const RummyTraining = lazy(() => loadRummyT().then((m) => ({ default: m.RummyTra
 const PokerTraining = lazy(() => loadPokerT().then((m) => ({ default: m.PokerTraining })));
 /** Picking a game fetches its screens and pictures while the player reads the page. */
 const warm = (g: GameKind) => {
-  const pics = g === 'rummy' ? ['rummy-table'] : g === 'poker' ? ['poker-table', 'chips'] : [];
-  if (!pics.length) return;
+  warmLook(g);
+  if (g !== 'rummy' && g !== 'poker') return;
   (g === 'rummy' ? loadRummy() : loadPoker()).catch(() => {});
   (g === 'rummy' ? loadRummyT() : loadPokerT()).catch(() => {});
-  for (const n of [...pics, 'cards', 'avatars']) { const i = new Image(); i.src = `/art/${n}.webp`; }
+  for (const n of g === 'poker' ? ['chips', 'avatars'] : ['avatars']) void picture(`/art/${n}.webp`);
 };
 import { SettingsSheet } from './screens/SettingsSheet';
 import { Icon } from './screens/Icon';
@@ -64,6 +66,7 @@ export function App() {
   const [game, setGame] = useState<GameKind>('danka');
   const [homeGame, setHomeGame] = useState<GameKind>(() => loadGame('danka-home-game'));
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [looks, setLooks] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const toastTimer = useRef(0);
@@ -82,7 +85,10 @@ export function App() {
     applySettings();
     const unlock = () => ensureAudio();
     document.addEventListener('pointerdown', unlock, { once: true });
+    const look = () => { setSettingsOpen(false); setLooks(true); };
+    window.addEventListener('danka-looks', look);
     if (prefill.current && loadMe()) setScreen('join');
+    return () => window.removeEventListener('danka-looks', look);
   }, []);
 
   const enterRoom = (c: string, g: GameKind) => {
@@ -99,7 +105,7 @@ export function App() {
     const pre = GAMES.find((x) => x.id === g)!.key;
     try { localStorage.setItem(bots ? `${pre}-bots` : `${pre}-seats`, String(bots || seats)); } catch { /* ignore */ }
     try {
-      enterRoom(await createRoom(tokenFor(me), seats, bots, g, g === 'rummy' || g === 'poker' ? { avatar } : {}), g);
+      enterRoom(await createRoom(tokenFor(me), seats, bots, g, { avatar }), g);
     } catch (e) {
       play('error'); buzz(HAP.error); showToast((e as Error).message);
     } finally {
@@ -107,6 +113,9 @@ export function App() {
     }
   };
   const onCreate = (seats: number, bots = 0) => onCreateGame(seats, bots, homeGame);
+
+  // the chosen table and cards for the game on screen, set before its table is drawn
+  applyLook(me && ((screen === 'room' && code) || screen === 'training') ? game : null);
 
   return (
     <div id="app">
@@ -116,7 +125,7 @@ export function App() {
           onGame={(g) => { setHomeGame(g); play('tap'); buzz(HAP.tick); warm(g); setScreen('hub'); try { localStorage.setItem('danka-home-game', g); } catch { /* ignore */ } }}
           onJoin={() => { play('tap'); buzz(HAP.tick); setScreen('join'); }}
           onSettings={() => { play('tap'); setSettingsOpen(true); }}
-          onRename={() => { setMe(null); }} />
+          onLooks={openLooks} onRename={() => { setMe(null); }} />
       )}
       {me && screen === 'hub' && (
         <GameHub key={homeGame} game={homeGame} busy={busy} onBack={() => { play('tap'); setScreen('home'); }} onCreate={onCreate}
@@ -150,7 +159,8 @@ export function App() {
       })()}
       <div id="fx" />
       <div className={`scrim${settingsOpen ? ' on' : ''}`} onClick={() => setSettingsOpen(false)} />
-      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} toast={showToast} />
+      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} onLooks={openLooks} toast={showToast} />
+      {looks && <LookPicker onClose={() => setLooks(false)} />}
       <div id="toast" className={toast ? 'on' : ''} role="status"><span>{toast}</span></div>
     </div>
   );
@@ -174,7 +184,7 @@ function NameScreen({ avatar, onAvatar, onDone }: { avatar: number; onAvatar: (n
           placeholder="e.g. Rc" onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && ok) onDone(name); }} />
         <span className="field-label">Your picture</span>
-        <div className="ava-pick" role="radiogroup" aria-label="Your picture">{Array.from({ length: AVATARS }, (_, i) => <button key={i} role="radio" aria-checked={i === avatar} aria-label={`Picture ${i + 1}`} className={i === avatar ? 'on' : ''} onClick={() => { onAvatar(i); play('tick'); buzz(HAP.tick); }}><Avatar n={i} size={52} /></button>)}</div>
+        <div className="ava-pick" role="radiogroup" aria-label="Your picture">{Array.from({ length: AVATARS }, (_, i) => <button key={i} role="radio" aria-checked={i === avatar} aria-label={`Picture ${i + 1}`} className={i === avatar ? 'on' : ''} onClick={() => { onAvatar(i); play('tick'); buzz(HAP.tick); }}><Avatar n={i} size={46} /></button>)}</div>
         <button className="btn gold" disabled={!ok} onClick={() => { play('chime'); buzz(HAP.click); onDone(name); }}>Continue</button>
         <p className="fine">Test version: no sign-in yet. Your seat is tied to this phone. Coins have no cash value.</p>
       </div>
@@ -183,7 +193,7 @@ function NameScreen({ avatar, onAvatar, onDone }: { avatar: number; onAvatar: (n
 }
 
 /** First page: pick a game, or join a friend's table with a code. */
-function Home(p: { me: Me; avatar: number; onGame: (g: GameKind) => void; onJoin: () => void; onSettings: () => void; onRename: () => void }) {
+function Home(p: { me: Me; avatar: number; onGame: (g: GameKind) => void; onJoin: () => void; onSettings: () => void; onLooks: () => void; onRename: () => void }) {
   return (
     <section className="screen" id="home" aria-label="Choose a game">
       <div className="home-top">
@@ -199,6 +209,7 @@ function Home(p: { me: Me; avatar: number; onGame: (g: GameKind) => void; onJoin
           </button>
         ))}
       </div>
+      <LookButton onClick={p.onLooks} />
       <button className="join-bar" onClick={p.onJoin}><Icon name="enter" /><span><b>Join a friend’s room</b><small>Enter the 6-character code</small></span><Icon name="chevron" /></button>
       <p className="fine">Coins and chips are free and have no cash value.</p>
     </section>
@@ -330,9 +341,9 @@ export function Logo() {
   return (
     <svg viewBox="0 0 132 104" aria-hidden="true">
       <g transform="translate(66 92)">
-        <g transform="rotate(-20)"><rect x="-22" y="-80" width="44" height="64" rx="6" fill="#123238" stroke="#F5EFE3" strokeWidth="2.5" /><path d="M-12 -70 L0 -58 L12 -70 M-12 -40 L0 -52 L12 -40" stroke="#E2B865" strokeWidth="2" fill="none" /></g>
-        <g transform="rotate(20)"><rect x="-22" y="-80" width="44" height="64" rx="6" fill="#123238" stroke="#F5EFE3" strokeWidth="2.5" /><path d="M-12 -70 L0 -58 L12 -70 M-12 -40 L0 -52 L12 -40" stroke="#E2B865" strokeWidth="2" fill="none" /></g>
-        <g><rect x="-22" y="-86" width="44" height="64" rx="6" fill="#FFFBF2" stroke="#C8963E" strokeWidth="2.5" /><text x="0" y="-44" textAnchor="middle" fontFamily="Baloo 2, sans-serif" fontWeight="800" fontSize="34" fill="#C62828">D</text></g>
+        <g transform="rotate(-20)"><rect x="-22" y="-80" width="44" height="64" rx="6" fill="#13203F" stroke="#F5EFE3" strokeWidth="2.5" /><path d="M-12 -70 L0 -58 L12 -70 M-12 -40 L0 -52 L12 -40" stroke="#E2B865" strokeWidth="2" fill="none" /></g>
+        <g transform="rotate(20)"><rect x="-22" y="-80" width="44" height="64" rx="6" fill="#13203F" stroke="#F5EFE3" strokeWidth="2.5" /><path d="M-12 -70 L0 -58 L12 -70 M-12 -40 L0 -52 L12 -40" stroke="#E2B865" strokeWidth="2" fill="none" /></g>
+        <g><rect x="-22" y="-86" width="44" height="64" rx="6" fill="#FFFBF2" stroke="#C8963E" strokeWidth="2.5" /><text x="0" y="-44" textAnchor="middle" fontFamily="Outfit Variable, sans-serif" fontWeight="800" fontSize="34" fill="#C8102E">D</text></g>
       </g>
     </svg>
   );
