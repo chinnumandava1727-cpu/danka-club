@@ -9,6 +9,8 @@
 //     never imports a game. Only App.tsx may load a game, to show it.
 //  4. In the rules engine, each game's file imports only the shared parts (cards.ts, common.ts), and Danka's files
 //     never import another game. On the server, each game's room never imports another game's room.
+//  5. The kit (app/src/kit/, shared by Rummy and Poker) styles only its own `.k-` classes, with `k-` animations, and
+//     Danka and Least Count never use it (App.tsx and the screens may use only its pictures: kit/avatar).
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
@@ -110,7 +112,7 @@ for (const file of walk(APP)) {
 
 /* ---------- 4. engine and server: games never import each other ---------- */
 const ENGINE = join(ROOT, 'packages/engine/src');
-const engineGames = { 'leastcount.ts': ['./cards', './common'] };
+const engineGames = { 'leastcount.ts': ['./cards', './common'], 'rummy.ts': ['./cards', './common'], 'poker.ts': ['./cards', './common'] };
 const dankaFiles = ['danka.ts', 'bots.ts', 'hands.ts', 'rules.ts'];
 for (const [f, allowed] of Object.entries(engineGames)) {
   const file = join(ENGINE, f);
@@ -126,11 +128,26 @@ for (const f of dankaFiles) {
   }
 }
 const SERVER = join(ROOT, 'server/src');
-const rooms = { 'room.ts': './lcroom', 'lcroom.ts': './room' };
-for (const [f, forbidden] of Object.entries(rooms)) {
+const roomFiles = ['./room', './lcroom', './rmroom', './pkroom'];
+const allowedRoom = { 'rmroom.ts': './gameroom', 'pkroom.ts': './gameroom' }; // the shared base of Rummy and Poker
+for (const f of ['room.ts', 'lcroom.ts', 'rmroom.ts', 'pkroom.ts', 'gameroom.ts']) {
   const file = join(SERVER, f);
   if (!existsSync(file)) continue;
-  for (const imp of importsOf(readFileSync(file, 'utf8'))) if (imp === forbidden) bad(file, `a game's room imports another game's room: ${imp}`);
+  for (const imp of importsOf(readFileSync(file, 'utf8'))) if (roomFiles.includes(imp) || (imp === './gameroom' && !allowedRoom[f])) bad(file, `a game's room imports another game's room: ${imp}`);
+}
+
+/* ---------- 5. the shared kit of the newer games ---------- */
+const KIT = join(APP, 'kit');
+if (existsSync(KIT)) {
+  for (const file of walk(KIT).filter((f) => f.endsWith('.css'))) {
+    const { selectors, keyframes } = parseCss(readFileSync(file, 'utf8'));
+    for (const sel of selectors) if (!/^(\.reduce )?\.k-/.test(sel)) bad(file, `kit style "${sel}" must start with .k-`);
+    for (const k of keyframes) if (!k.startsWith('k-')) bad(file, `kit animation "${k}" must be named k-…`);
+  }
+  for (const file of walk(APP)) {
+    if (!/\.tsx?$/.test(file) || file.startsWith(KIT) || ['rummy', 'poker'].some((g) => file.startsWith(join(GAMES_DIR, g)))) continue;
+    for (const imp of importsOf(readFileSync(file, 'utf8'))) if (imp.includes('kit/') && !imp.endsWith('kit/avatar')) bad(file, `uses the kit of the newer games: ${imp}`);
+  }
 }
 
 if (problems.length) {

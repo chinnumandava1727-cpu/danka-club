@@ -5,11 +5,13 @@ are added one at a time):
 
 1. **Danka**: the house game (2–10 players, coins). Rules below under "House rules".
 2. **Least Count**: lowest points wins (2–6 players, points tournament). Rules below under "Least Count".
+3. **Rummy**: 13-card Indian rummy, Points, Pool 101 or Pool 201 (2–6 players). Rules below under "Rummy".
+4. **Poker**: no-limit Texas Hold'em, ring game or knockout (2–9 players). Rules below under "Poker".
 
 | Folder | What it is |
 | --- | --- |
-| `packages/engine` | The rules engines. Danka: cards, cryptographic shuffle, hand ranking for 1–4 cards, Well Cut, betting, loans, bonuses, rounds, Placecut, ledger, fairness proof, and what each phone may see. Least Count: `src/leastcount.ts` (rules, scoring, tournament, views, computer players). Pure TypeScript, no I/O. |
-| `server` | Cloudflare Worker + one Durable Object per room (`Room` for Danka, `LcRoom` for Least Count). Holds the deck, turns, timers and scores; talks to the phones over WebSockets. |
+| `packages/engine` | The rules engines. Danka: cards, cryptographic shuffle, hand ranking for 1–4 cards, Well Cut, betting, loans, bonuses, rounds, Placecut, ledger, fairness proof, and what each phone may see. Least Count: `src/leastcount.ts` (rules, scoring, tournament, views, computer players). Rummy: `src/rummy.ts`. Poker: `src/poker.ts`. Pure TypeScript, no I/O. |
+| `server` | Cloudflare Worker + one Durable Object per room (`Room` for Danka, `LcRoom` for Least Count, `RummyRoom` and `PokerRoom` on the shared base `src/gameroom.ts`). Holds the deck, turns, timers and scores; talks to the phones over WebSockets. |
 | `app` | The game client: React + Vite. Served as a web game from the same Cloudflare address; wrapped with Capacitor for Android next. Each game after Danka lives in its own folder, `app/src/games/<id>/` (see "Adding a game"). |
 
 ### Adding a game (games never affect each other)
@@ -20,8 +22,12 @@ are added one at a time):
 - App: its own folder `app/src/games/<id>/` (screens, table CSS, sounds), loaded only when that game is opened.
   Its CSS is scoped to `.g-<id>` or `#app.g-<id>-frame`; its animations are named `<id>-…`. The shared shell CSS
   (`styles.css`, `extra.css`, `games.css`) never styles a game; Danka's table CSS (`casino.css`) applies only under `.casino`.
+- Rummy and Poker (and later games) share a kit: `app/src/kit/` (cards, seats, panels, waiting room, sounds, announcer, voice
+  chat, celebration, guided-practice coach; CSS classes `.k-…`) and `server/src/gameroom.ts` (connections, clocks, resends,
+  pausing, voice introductions). Danka and Least Count do not use either.
 - `npm test` runs `scripts/check-isolation.mjs` first, which fails on a CSS leak, an unnamed animation or a cross-game import.
-- No table uses green (Rc's rule): Danka is Midnight Blue (or Royal Maroon in Settings); Least Count is navy with gold trim.
+- No table uses green (Rc's rule): Danka is Midnight Blue (or Royal Maroon in Settings); Least Count is navy with gold trim;
+  Rummy is violet with a wooden rail; Poker is crimson with a black leather rail.
 
 ## House rules
 
@@ -143,6 +149,49 @@ Decisions made where the document is silent (tell Claude if the group plays thes
   ("Check this deal was fair" on the result screen). Mid-round reshuffles are crypto-random but not part of that proof.
 - Nothing from Danka (coins, Well Cut, Placecut) applies to Least Count.
 
+## Rummy (game 3)
+
+Standard 13-card Indian rummy, as played in the big Indian rummy apps (Rc, Dec 2026). The engine is
+`packages/engine/src/rummy.ts` (`RM_RULES` holds every number); the room is `server/src/rmroom.ts`; the screens are
+`app/src/games/rummy/`.
+
+- 2–6 players, 13 cards each, two packs + 2 printed Jokers (106 cards). One card is turned up under the deck: its rank is the
+  wild joker for that deal (a printed Joker turned up makes the Aces wild).
+- A turn: draw one card (deck or top of the open pile), then discard one. A joker on the open pile can't be picked up, except
+  as the very first draw of a deal. The card just taken from the open pile can't be thrown straight back.
+- Finish: at least two sequences, one of them pure (no joker), and every other card in a sequence or set. Wrong show = 80.
+- Points left in hand: A K Q J 10 = 10, 2–9 face value, jokers 0; no pure sequence = every card counts; never more than 80.
+- Drop, only at the start of your turn: first drop 20, middle drop 40 (Pool 201: 25 and 50). Three missed turns in a row = middle drop.
+- **Points**: the winner takes every loser's points × the point value (1, 2, 5 or 10) in virtual coins; 1,000 to start, free refills.
+  **Pool 101 / 201**: points add up; reach the limit and you are out; the last player in wins.
+- 35 s a turn, 14 s between deals (the host can deal sooner). New players can join a Points table while it runs, never a Pool.
+- Moves: drag to rearrange, flick a card up or drag it to the pile to discard (or tap it and press Discard), drag to FINISH to show.
+
+## Poker (game 4)
+
+No-limit Texas Hold'em by standard card-room rules (Rc, Dec 2026). The engine is `packages/engine/src/poker.ts` (`PK_RULES`);
+the room is `server/src/pkroom.ts`; the screens are `app/src/games/poker/`.
+
+- 2–9 players, two cards each, five shared cards, best five of seven. Button moves clockwise; heads-up the button is the small blind.
+- A raise is at least as big as the last one; a short all-in doesn't reopen the betting; side pots; ties split, the odd chip to the
+  first winner left of the button. When nobody can bet any more, hands are shown and the board is dealt card by card.
+- **Ring game**: 100 big blinds, a free new stack when you run out, friends can sit down any time.
+  **Knockout**: 50 big blinds, blinds go up every 8 hands, no new stacks, last player with chips wins.
+- 25 s a turn: time up = check, or fold if there is a bet. Two misses in a row = sitting out until you come back.
+- Moves: flick your cards forward to fold, double-tap the table to check, buttons for everything; choices before your turn.
+- The deck and its salt are never sent to phones (that would reveal folded cards).
+
+Both new games:
+- When the last person is out and only computer players remain, the match ends at once with final standings.
+- **Play again** (host, on the final standings): same code, same people, fresh scores.
+- When everybody's phone is away the table pauses; it carries on when someone returns. Rooms nobody returns to are deleted after 48 h.
+- **Voice chat**: phone to phone (WebRTC); the room only introduces the phones. `GET /api/ice` gives the STUN server, plus a
+  TURN relay when the Worker secrets `TURN_KEY_ID` and `TURN_KEY_TOKEN` (a Cloudflare Realtime TURN key) are set. Without
+  TURN, some pairs of phones on strict mobile networks can't hear each other.
+- **Announcer**: spoken by the phone's own voice for now. Recorded lines go in `app/public/sfx/voice/<line>.mp3` and into the
+  `RECORDED` list in `app/src/kit/sound.ts`. It can be switched off in Settings.
+- Pictures and sounds are our own, made by the scripts in `scripts/art/` (Blender for tables, chips and faces; Python for sounds).
+
 ## Run it
 
 ```bash
@@ -154,6 +203,7 @@ npm run dev              # local server + game on http://127.0.0.1:8787
 cd server && npx wrangler dev --port 8787 --ip 127.0.0.1 --var AUTH_MODE:dev --var DEV_ROUND_SECONDS:40 --var DEV_NEXT_GAME_SECONDS:1
 # add --var DEV_STARTING_COINS:8 --var DEV_MAX_LOAN:4 to exercise player loans quickly (dev mode only)
 node server/scripts/sim.mjs   # in another terminal
+# Rummy and Poker end to end: same server flag as Least Count, then `node server/scripts/sim-new.mjs`
 # Least Count end to end (computer players sped up, dev mode only):
 cd server && npx wrangler dev --port 8787 --ip 127.0.0.1 --var AUTH_MODE:dev --var DEV_BOT_PACE:0.05
 node server/scripts/sim-lc.mjs   # must print ALL CHECKS PASSED
@@ -165,7 +215,8 @@ node server/scripts/sim-lc.mjs   # must print ALL CHECKS PASSED
   (`game` is `danka` (default) or `leastcount`; a code belongs to one game only)
 - `GET /api/rooms/:code` → can I join, and which `game`? (`room_not_found`, `invalid_code`, full, expired)
 - `GET /api/rooms/:code/ws?token=…[&game=leastcount]` → WebSocket. Messages are typed in `server/src/protocol.ts`
-  (Least Count: `lc_act`, `lc_start`, `limit` in; `lc_state` out).
+  (Least Count: `lc_act`, `lc_start`, `limit` in; `lc_state` out. Rummy and Poker: `g_act`, `g_start`, `g_setup`, `emote`, `chat`,
+  `voice_on`, `voice` in; `rm_state` / `pk_state`, `ack`, `voice_roster`, `voice` out).
   Every `state` message is personal (`viewFor`) and carries `events` for animations.
 - `GET /j/:code` → the WhatsApp invite page (opens `dankaclub://join/CODE`).
 

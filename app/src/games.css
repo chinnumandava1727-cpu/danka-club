@@ -1,31 +1,30 @@
-/* Shared by all games: the home screen's game switcher. Each game's own table styles load with that game. */
-/* ---------- home: game switcher ---------- */
-.game-pick{display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:4px; border-radius:18px; background:var(--night-2); border:1px solid var(--line)}
-.gp{display:flex; flex-direction:column; align-items:center; gap:1px; padding:10px 6px; border-radius:14px; color:var(--muted); transition:background .2s, color .2s, transform .1s}
-.gp b{font-family:var(--display); font-size:19px; font-weight:800; line-height:1.1}
-.gp span{font-size:11.5px}
-.gp.on{background:linear-gradient(135deg,#F4A300,#C8963E); color:#1A1206; box-shadow:0 6px 18px rgba(244,163,0,.25)}
-.gp:active{transform:scale(.97)}
+/* Shared by all games: the first page (choose a game) and each game's page. Each game's own table styles load with that game. */
+.k-ava{display:block; background:url(/art/avatars.webp) 0 0/500% 200% no-repeat; border-radius:50%; flex:none}
+#home{overflow-y:auto; padding:16px 16px 18px; gap:13px}
+#home .home-top{display:flex; align-items:center; justify-content:space-between}
+.me-chip{display:flex; align-items:center; gap:10px; text-align:left; padding:4px 14px 4px 4px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid var(--line)}
+.me-chip .k-ava{box-shadow:0 0 0 2px var(--brass)}
+.me-chip b{display:block; font-size:15px; line-height:1.15; max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap} .me-chip small{font-size:11px; color:var(--muted)}
+.home-title{text-align:center} .home-title h1{margin:0; font:800 32px/1 var(--display); letter-spacing:.05em; color:var(--brass-2)} .home-title p{margin:3px 0 0; font-size:14px; color:var(--muted)}
+.game-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px; flex:1; min-height:300px; grid-auto-rows:1fr}
+.game-card{position:relative; overflow:hidden; border-radius:20px; min-height:146px; text-align:left; border:1px solid rgba(226,184,101,.35); box-shadow:0 10px 24px rgba(0,0,0,.45); transition:transform .12s}
+.game-card:active{transform:scale(.97)}
+.game-card img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 30%}
+.game-card .gc-t{position:absolute; left:0; right:0; bottom:0; padding:34px 12px 10px; background:linear-gradient(180deg,transparent,rgba(5,4,10,.93) 58%)}
+.gc-t b{display:block; font:800 21px/1.05 var(--display); color:#FFF6E2} .gc-t small{font-size:11px; color:#D8CDBB}
+.join-bar{display:flex; align-items:center; gap:13px; width:100%; padding:13px 16px; border-radius:18px; text-align:left; background:var(--night-2); border:1px solid var(--line)}
+.join-bar svg{width:24px; height:24px; fill:none; stroke:var(--marigold); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none} .join-bar span{flex:1} .join-bar b{display:block; font:800 17px/1.15 var(--display)} .join-bar small{font-size:12px; color:var(--muted)}
+#hub{background:var(--night); overflow-y:auto}
+.hub-hero{position:relative; height:232px; flex:none; overflow:hidden} .hub-hero img{width:100%; height:100%; object-fit:cover; object-position:50% 25%} .hub-hero::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(11,18,32,.25),transparent 35%,var(--night) 97%)}
+.hub-hero .icon-btn{position:absolute; left:14px; top:14px; z-index:2} .hub-hero div{position:absolute; left:18px; bottom:6px; z-index:2} .hub-hero h2{margin:0; font:800 36px/1 var(--display); color:#FFF6E2} .hub-hero p{margin:3px 0 0; font-size:13.5px; color:#D8CDBB}
+.hub-body{display:flex; flex-direction:column; gap:12px; padding:10px 16px 20px}
+#hub .tile{padding:12px 14px; border-radius:18px} #hub .tile .t-ic{width:44px; height:44px} #hub .tile b{font-size:18.5px} #hub .tile > span > span{font-size:12.5px} #hub .tiles{gap:9px}
+#hub .tile.learn.hot{border-color:var(--marigold); background:rgba(244,163,0,.1)}
+.ava-pick{display:grid; grid-template-columns:repeat(5,1fr); gap:9px; justify-items:center} .ava-pick button{padding:3px; border-radius:50%; opacity:.72} .ava-pick button.on{opacity:1; box-shadow:0 0 0 3px var(--marigold)}
+@media (max-height:700px){ .hub-hero{height:168px} #home{gap:10px} .game-card{min-height:124px} .home-title h1{font-size:26px} }
+@media (max-width:350px){ .gc-t b{font-size:18px} }
 
-
-/* home on short phones (e.g. 360×640): everything fits, and it scrolls if it ever doesn't */
-#home{overflow-y:auto}
-@media (max-height:760px){
-  #home{gap:12px; padding-top:18px}
-  #home .logo{margin-top:0; gap:2px}
-  #home .logo svg{width:72px; height:56px}
-  #home .logo h1{font-size:30px}
-  #home .logo p{display:none}
-  #home .tiles{gap:9px}
-  #home .tile{padding:12px 14px; border-radius:18px}
-  #home .tile .t-ic{width:44px; height:44px}
-  #home .tile b{font-size:19px}
-  #home .tile span{font-size:12px}
-  #home .rules-card{padding:9px 12px; font-size:11.5px}
-  .gp{padding:7px 6px}
-  .gp b{font-size:17px}
-}
-
-
-/* Least Count's training link on the home rules card */
-.rules-card .train-link{margin-top:4px; align-self:flex-start; font-size:12.5px; font-weight:800; color:var(--marigold); text-decoration:underline; padding:2px 0}
+#app{overflow:clip}
+#join{overflow-y:auto} #join > *{flex-shrink:0}
+#lobby{overflow-y:auto}
+@media (max-height:480px){ .hub-hero{height:120px} .hub-hero h2{font-size:28px} }

@@ -2,6 +2,8 @@ export interface Settings {
   sound: boolean;
   vol: number;
   haptics: boolean;
+  /** Rummy and Poker: the voice that calls "All in!", "Rummy!" … */
+  announcer: boolean;
   intensity: number;
   four: boolean;
   warn: boolean;
@@ -9,7 +11,7 @@ export interface Settings {
   reduce: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { sound: true, vol: 0.7, haptics: true, intensity: 1, four: false, warn: true, theme: 'godavari', reduce: false };
+export const DEFAULT_SETTINGS: Settings = { sound: true, vol: 0.7, haptics: true, announcer: true, intensity: 1, four: false, warn: true, theme: 'godavari', reduce: false };
 
 function load(): Settings {
   const s = { ...DEFAULT_SETTINGS };

@@ -35,6 +35,7 @@ export function SettingsSheet({ open, onClose, toast }: { open: boolean; onClose
       <div className="sheet-body">
         {tab === 'sound' && <div className="set-group on">
           <Switch k="sound" label="Sound effects" sub="Cards, chips, chimes and celebrations" after={(v) => v && play('clink', 2)} />
+          <Switch k="announcer" label="Announcer" sub="Rummy and Poker: a voice calls “All in!”, “Rummy!” and your turn" />
           <div className="set-row col"><div className="lbl"><b>Effects volume</b><small>Release the slider to hear a chip</small></div>
             <input type="range" min="0" max="1" step="0.05" value={s.vol} aria-label="Effects volume"
               onChange={(e) => set({ vol: +e.target.value })} onPointerUp={() => play('clink', 2)} /></div>

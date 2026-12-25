@@ -7,12 +7,13 @@ const CODE_RE = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`);
 
 /**
  * Every new code carries a hint of its game, so joining asks one room server instead of all of them:
- * (sum of the letters' positions) mod 8 = 7 → Least Count; anything else → Danka. Old codes made before the hint
+ * (sum of the letters' positions) mod 8 = 7 → Least Count, 6 → Rummy, 5 → Poker; anything else → Danka. Old codes made before the hint
  * still work: when the hinted game has no such room, every game is asked.
  */
 export const codeTag = (code: string): number => [...code].reduce((a, ch) => a + CODE_ALPHABET.indexOf(ch), 0) % 8;
-export type CodeGame = 'danka' | 'leastcount';
-export const gameHint = (code: string): CodeGame => (codeTag(code) === 7 ? 'leastcount' : 'danka');
+export type CodeGame = 'danka' | 'leastcount' | 'rummy' | 'poker';
+const TAGS: Record<number, CodeGame> = { 7: 'leastcount', 6: 'rummy', 5: 'poker' };
+export const gameHint = (code: string): CodeGame => TAGS[codeTag(code)] ?? 'danka';
 
 export function generateRoomCode(game: CodeGame = 'danka'): string {
   for (;;) {

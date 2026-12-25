@@ -20,7 +20,7 @@ async def phone(p, name, cpu):
     cdp = await ctx.new_cdp_session(pg)
     await cdp.send('Emulation.setCPUThrottlingRate', {'rate': cpu})
     await pg.goto(BASE); await pg.fill('#name-input', name); await pg.click('text=Continue')
-    await pg.click('.gp:has-text("Least Count")'); await pg.wait_for_timeout(300)
+    await pg.click('[data-game=leastcount]'); await pg.wait_for_timeout(500)
     return b, ctx, pg
 
 async def hand(pg):
@@ -104,6 +104,7 @@ async def main():
     async with async_playwright() as p:
         (bA, cA, A), (bB, cB, B), (bC, cC, C) = await asyncio.gather(phone(p, 'Asha', CPU), phone(p, 'Bala', CPU), phone(p, 'Chandu', CPU))
         t = time.time(); await A.click('text=Create Least Count Room'); await A.wait_for_timeout(300)
+        if await A.locator('.sheet.on button:has-text("I know the game")').count(): await A.click('.sheet.on button:has-text("I know the game")'); await A.wait_for_timeout(300)
         await A.click('.sheet.on .size-btn >> nth=1'); await A.wait_for_selector('.lc-limit', timeout=20000)
         stats['enter']['create'] = round((time.time()-t)*1000)
         code = (await A.inner_text('.g-leastcount .code, .g-leastcount [class*=code] b, .g-leastcount .room-code')).strip() if False else None

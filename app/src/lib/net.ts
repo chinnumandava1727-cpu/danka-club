@@ -1,18 +1,18 @@
-import type { Action, LcAction } from '@danka/engine';
-import type { ClientMsg, GameKind, ServerMsg, SessionReport } from '../../../server/src/protocol';
+import type { Action, LcAction, PkAction, RmAction } from '@danka/engine';
+import type { ClientMsg, Emote, GameKind, ServerMsg, SessionReport, VoiceSeat } from '../../../server/src/protocol';
 
-export type { ClientMsg, GameKind, ServerMsg, SessionReport };
+export type { ClientMsg, Emote, GameKind, ServerMsg, SessionReport, VoiceSeat };
 export type Status = 'connecting' | 'open' | 'reconnecting' | 'rejected' | 'replaced' | 'left' | 'closed';
 
 /** The server lives on the same origin in the browser; the Android app sets VITE_SERVER_URL. */
 export const SERVER = (import.meta.env.VITE_SERVER_URL as string | undefined) ?? location.origin;
 
 /** Create a room for a game; `bots` computer players are seated straight away ("Play with computer"). */
-export async function createRoom(token: string, seats: number, bots = 0, game: GameKind = 'danka'): Promise<string> {
+export async function createRoom(token: string, seats: number, bots = 0, game: GameKind = 'danka', extra: { avatar?: number; mode?: string; value?: number } = {}): Promise<string> {
   const res = await fetch(`${SERVER}/api/rooms`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ seats, bots, game }),
+    body: JSON.stringify({ seats, bots, game, ...extra }),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.message ?? 'Could not create a room.');
@@ -69,6 +69,7 @@ export class RoomClient {
     private onStatus: (s: Status, detail?: { code: string; message: string }) => void,
     private onQuality: (q: Quality, rtt: number) => void = () => {},
     private game: GameKind = 'danka',
+    private avatar?: number,
   ) {
     this.open();
   }
@@ -77,7 +78,7 @@ export class RoomClient {
 
   private open() {
     clearTimeout(this.reconnectTimer);
-    const url = `${SERVER.replace(/^http/, 'ws')}/api/rooms/${this.code}/ws?token=${encodeURIComponent(this.token)}${this.game === 'danka' ? '' : `&game=${this.game}`}`;
+    const url = `${SERVER.replace(/^http/, 'ws')}/api/rooms/${this.code}/ws?token=${encodeURIComponent(this.token)}${this.game === 'danka' ? '' : `&game=${this.game}`}${this.avatar === undefined ? '' : `&av=${this.avatar}`}`;
     this.onStatus(this.retry ? 'reconnecting' : 'connecting');
     let ws: WebSocket;
     try { ws = new WebSocket(url); } catch { return this.scheduleReconnect(); }
@@ -108,7 +109,7 @@ export class RoomClient {
         return;
       }
       if (m.t === 'ack') { this.pending.delete(m.id); return; }
-      if (m.t === 'state' || m.t === 'lc_state') {
+      if (m.t === 'state' || m.t === 'lc_state' || m.t === 'rm_state' || m.t === 'pk_state') {
         if (m.seq <= this.lastSeq) return; // out of order or duplicate
         this.lastSeq = m.seq;
       }
@@ -186,6 +187,13 @@ export class RoomClient {
   /** A Least Count move. Resent after a dropout; the server applies it once. */
   lcAct(action: LcAction) {
     const msg: ClientMsg = { t: 'lc_act', id: uuid(), action };
+    this.pending.set(msg.id, msg);
+    this.raw(msg);
+  }
+
+  /** A Rummy or Poker move. Resent after a dropout; the server applies it once. */
+  gAct(action: RmAction | PkAction) {
+    const msg: ClientMsg = { t: 'g_act', id: uuid(), action };
     this.pending.set(msg.id, msg);
     this.raw(msg);
   }

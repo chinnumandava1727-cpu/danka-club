@@ -7,7 +7,7 @@ import type { GameEvent, LcEvent, LcState, State } from '@danka/engine';
 import { isBotUid } from '@danka/engine';
 import type { Env } from './index';
 
-export type GameKind = 'danka' | 'leastcount';
+export type GameKind = 'danka' | 'leastcount' | 'rummy' | 'poker';
 export type StatHit = { game: GameKind; metric: Metric; uid?: string };
 export type Metric = 'rooms_created' | 'rooms_vs_computer' | 'rooms_started' | 'games_played' | 'tournaments_finished' | 'joins';
 
@@ -113,7 +113,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /** A plain page with the numbers (no app code, so it can't affect the games). */
 export function statsPage(s: Summary): string {
-  const GAMES: [string, string][] = [['danka', 'Danka'], ['leastcount', 'Least Count']];
+  const GAMES: [string, string][] = [['danka', 'Danka'], ['leastcount', 'Least Count'], ['rummy', 'Rummy'], ['poker', 'Poker']];
+  const unit = (g: string) => (g === 'danka' ? 'games' : g === 'rummy' ? 'deals' : g === 'poker' ? 'hands' : 'rounds');
   const tot = (game: string, metric: string) => s.totals.find((t) => t.game === game && t.metric === metric)?.n ?? 0;
   const days = [...new Set([s.today, ...s.daily.map((d) => d.day), ...s.playersAnyGame.map((d) => d.day)])].sort().reverse();
   const cell = (day: string, game: string, metric: string) => s.daily.find((d) => d.day === day && d.game === game && d.metric === metric)?.n ?? 0;
@@ -133,9 +134,9 @@ h1{font-size:20px;margin:0 0 4px;color:#E2B865}p{color:#9AA6BC;margin:0 0 16px}h
 th:first-child,td:first-child{text-align:left}thead th{color:#9AA6BC;font-weight:600}small{color:#E2B865}</style></head><body><main>
 <h1>DANKA CLUB · numbers</h1><p>Counting since ${s.firstDay ? esc(fmtDay(s.firstDay)) : 'today'} (India time). Computer players are not counted as players. Before counting began (Cloudflare's room list on 12 Dec): about 220 Danka rooms and 5 Least Count rooms had been played.</p>
 <h2>All time</h2><div class="g">${card('different players', s.allPlayers)}
-${GAMES.map(([g, n]) => card(`${n} rooms created`, tot(g, 'rooms_created')) + card(`${n} rooms started`, tot(g, 'rooms_started')) + card(`${n} ${g === 'danka' ? 'games' : 'rounds'} played`, tot(g, 'games_played'))).join('')}
+${GAMES.map(([g, n]) => card(`${n} rooms created`, tot(g, 'rooms_created')) + card(`${n} rooms started`, tot(g, 'rooms_started')) + card(`${n} ${unit(g)} played`, tot(g, 'games_played'))).join('')}
 ${GAMES.map(([g, n]) => card(`${n} vs computer rooms`, tot(g, 'rooms_vs_computer'))).join('')}</div>
 <h2>By day</h2><div class="t"><table><thead><tr><th rowspan="2">Day</th><th rowspan="2">Players</th>${GAMES.map(([, n]) => `<th colspan="4" style="text-align:center">${n}</th>`).join('')}</tr>
-<tr>${GAMES.map(([g]) => `<th>Rooms made</th><th>Started</th><th>${g === 'danka' ? 'Games' : 'Rounds'}</th><th>Players</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+<tr>${GAMES.map(([g]) => `<th>Rooms made</th><th>Started</th><th>${unit(g)[0].toUpperCase()}${unit(g).slice(1)}</th><th>Players</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
 </main></body></html>`;
 }

@@ -1,7 +1,8 @@
 # DANKA CLUB: notes for Claude Code
 
 A private multiplayer app of one friend group's card games, with a room code. Game 1 is their physical **Danka** card
-game (2–10 players, **virtual coins only**); game 2 is **Least Count** (2–6 players, points tournament). Rc adds more
+game (2–10 players, **virtual coins only**); game 2 is **Least Count** (2–6 players, points tournament). Game 3 is **Rummy** (13-card, Points/Pool), game 4 **Poker**
+(Hold'em ring/knockout), both by standard market rules. Rc adds more
 games one at a time: each game gets its own engine file, Durable Object class, screen, and an entry in `GAMES` in
 `app/src/App.tsx`. Owner: Rc (solo founder, not a professional coder; wants direct, plain answers and
 working, tested results, not code walkthroughs).
@@ -21,13 +22,15 @@ working, tested results, not code walkthroughs).
 | `packages/engine` (Least Count) | `src/leastcount.ts`: rules (`LC_RULES`), turns, scoring, tournament, `lcViewFor`, computer players. Tests in `test/leastcount.test.ts`. |
 | `server` | Cloudflare Worker + one Durable Object per room: `src/room.ts` (Danka: WebSocket hibernation, alarms, SQLite `ledger` and `settlements_v2`) and `src/lcroom.ts` (Least Count). `src/index.ts` routes a code to its game: the code's hint picks the one room server to ask; the other game is asked only if that misses (never both at once: that slowed every Danka join). `src/protocol.ts` message types. `src/stats.ts`: one `Stats` Durable Object with daily usage counts (rooms made/started, games/rounds, unique players as hashes), reported by rooms after each broadcast and never awaited; page at `/stats`. `scripts/sim.mjs` 7-player Danka simulation; `scripts/sim-lc.mjs` Least Count tournament check. |
 | `app/src/games/<id>/` | One folder per game after Danka (Least Count: `games/leastcount/`: `Table.tsx` sideways table, `LeastCount.tsx` room, lobby, sheets, `Training.tsx` guided lesson, `useTableFx.ts` animations, sounds, timer, `table.css` scoped to `.g-leastcount`). Lazy-loaded. Its sideways frame comes from `useLandscapeFrame` in `app/src/lib/tableFrame.ts` (412 px high, turns 90° on an upright phone). |
+| Rummy and Poker | Engines `packages/engine/src/rummy.ts`, `poker.ts`; rooms `server/src/rmroom.ts`, `pkroom.ts` on the shared base `gameroom.ts`; screens `app/src/games/rummy/`, `games/poker/`; shared kit `app/src/kit/` (cards, seats, panels, sounds + announcer `sound.ts`, voice chat `voice.ts`, coach, celebration, `useRoom.ts`). **Build new games on the kit and `gameroom.ts`.** |
+| `scripts/art` | Makes our own pictures (Blender via `bpy`) and sounds (numpy) into `app/public/art`, `app/public/sfx/kit`. |
 | `app` | React 18 + Vite web app, served by the Worker as static assets. `src/screens/Room.tsx` is the table, waiting room, Placecut and admin screens. `src/casino.css` is the upright "Classic Casino" table, laid out in a fixed 430px-wide frame (`src/lib/tableFrame.ts`) that is scaled to the phone. |
 
 ## Commands
 
 ```bash
 npm install
-npm test             # game isolation check + engine rules tests (136 at last count); must all pass
+npm test             # game isolation check + engine rules tests (182 at last count); must all pass
 npm run typecheck    # engine + server + app
 npm run build        # builds app/dist (the Worker serves it)
 # local server with short timers for testing (dev mode accepts short ids, used by the simulation):
@@ -35,6 +38,7 @@ cd server && npx wrangler dev --port 8787 --ip 127.0.0.1 --var AUTH_MODE:dev --v
 node server/scripts/sim.mjs   # against the local server; must print ALL CHECKS PASSED
 # Least Count: restart the server with --var DEV_BOT_PACE:0.05, then
 node server/scripts/sim-lc.mjs   # must print ALL CHECKS PASSED
+node server/scripts/sim-new.mjs  # Rummy + Poker, same server flags; must print ALL CHECKS PASSED (about 2-3 min)
 ```
 
 Real-phone check (Python Playwright + Chrome): 3 players on 4x-slowed phones through a 150 ms round-trip link,
@@ -43,6 +47,7 @@ joining by code, tapping moves, one 8 s dropout, one timed-out turn; flags any t
 node scripts/phone-tests/lagproxy.mjs 8788 8787 75 &          # 150 ms round trip in front of wrangler dev (no DEV_BOT_PACE)
 python3 scripts/phone-tests/leastcount_3phones.py http://127.0.0.1:8788/ 4 150   # must end with "stuck": []
 python3 scripts/phone-tests/danka_3phones.py 200   # Danka; run wrangler with DEV_ROUND_SECONDS:100 DEV_NEXT_GAME_SECONDS:2
+python3 scripts/phone-tests/cards_3phones.py rummy    # or poker
 ```
 Measured on the live site from Bhimavaram (Dec 2026): ~100 ms network round trip, a move confirmed in 115-160 ms.
 Cloudflare logs (Dec 2026, Observability → group by `$workers.event.request.cf.colo`): Jio/Vi phones enter at Singapore
@@ -87,7 +92,7 @@ using "Play with computer" against computer players. Check UI changes on screen,
   Danka's `casino.css` only under `.casino`. `scripts/check-isolation.mjs` (run by `npm test`) enforces this.
 - No green on any table (Rc). Danka felt: Midnight Blue or Royal Maroon. Least Count: navy, black rail, gold.
 - Reference apps (Least Count Rush, Ace2Three) are for look, sound and layout only; never copy their rules.
-  Ace2Three-style rummy is planned as the next game, with its own rules.
+- Class names inside kit components must not match old global ones in `styles.css` (`.me`, `.ready`, `.seat`…).
 
 ## Least Count rules that must hold
 
@@ -99,7 +104,7 @@ using "Play with computer" against computer players. Check UI changes on screen,
 - 7 cards, 52 + 2 Jokers; drop one card or a same-rank set; pick one card (closed deck or the open pile's top card
   only); matching the open card's rank = no pickup; UNDER only before dropping, at 10 points or less.
 - Never send another player's cards before a declaration; closed-deck pickups are never announced.
-- Room codes carry their game (`gameHint` in `server/src/codes.ts`: letter-position sum mod 8 = 7 → Least Count), so
+- Room codes carry their game (`gameHint` in `server/src/codes.ts`: letter-position sum mod 8: 7 → Least Count, 6 → Rummy, 5 → Poker, else Danka), so
   joining asks one room server; old codes fall back to asking every game. A new game needs its own residue.
 - Pop-ups from a finished round (result, knocked out) are cancelled when the next round starts (`later()` in
   `useTableFx.ts`); the backdrop is never shown without its panel (it once blocked every tap after a quick NEXT ROUND).
@@ -109,6 +114,14 @@ using "Play with computer" against computer players. Check UI changes on screen,
 When the group sends a rule change: update the engine, update or add tests (many tests assume the turn order
 and the opening coin), update the README house rules, run all the checks, then push.
 
+## Rummy and Poker rules that must hold
+
+- Rules are in README "Rummy" and "Poker". Another player's cards never leave the server during play; Poker's deck and salt never do.
+- A player's `uid` never goes to other phones (`commit` in `gameroom.ts` strips it; `sim-new.mjs` checks).
+- In `alarm()` a computer player's move is committed on its own, before any clock is looked at: a win starts a new clock.
+- Poker: act buttons come only after new shared cards have landed, and a button that takes another's place ignores a double tap.
+- Ends at once when no people are left in a pool/knockout. Host's Play again = `g_start` on an ended room.
+
 ## Git
 
 - Commit as Rc's GitHub account:
@@ -117,9 +130,10 @@ and the opening coin), update the README house rules, run all the checks, then p
 
 ## Open items
 
-- Live voice chat in a room (planned, not built): one room-wide channel through Cloudflare Realtime SFU, with
-  open mic or push-to-talk, per-player mute, admin mute and talking rings. Waiting on Rc for the Realtime App ID
-  and the default talk mode.
+- Voice chat is live in Rummy and Poker only (WebRTC phone to phone). Waiting on Rc for a Cloudflare TURN key
+  (secrets `TURN_KEY_ID`, `TURN_KEY_TOKEN`) so it also connects on strict mobile networks; then bring it to Danka and Least Count.
+- Announcer uses the phone's voice until the ElevenLabs recordings can be downloaded (see `kit/sound.ts` `RECORDED`).
+- Danka and Least Count rooms still send a leaver's `uid` to the other phones in the `left` event; strip it as `gameroom.ts` does.
 - Android app (Capacitor) and Google sign-in (`AUTH_MODE: firebase`): deferred.
 - Question for Rc: should a call-off wait for a queued Well Cut sequence to be played?
 - Least Count: confirm with the group the decisions listed in README (deck reshuffle, call-off, everyone out at once).

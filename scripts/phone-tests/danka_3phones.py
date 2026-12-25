@@ -10,7 +10,7 @@ async def phone(p, n):
     ctx = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True); pg = await ctx.new_page()
     pg.on('pageerror', lambda e: S['errors'].append(f'{n}: {e}'))
     cdp = await ctx.new_cdp_session(pg); await cdp.send('Emulation.setCPUThrottlingRate', {'rate': 4})
-    await pg.goto(BASE); await pg.fill('#name-input', n); await pg.click('text=Continue'); await pg.click('.gp:has-text("Danka")'); return b, ctx, pg
+    await pg.goto(BASE); await pg.fill('#name-input', n); await pg.click('text=Continue'); await pg.click('[data-game=danka]'); await pg.wait_for_timeout(500); return b, ctx, pg
 async def vis(pg, sel):
     l = pg.locator(sel)
     try: return await l.count() > 0 and await l.first.is_visible() and await l.first.is_enabled()

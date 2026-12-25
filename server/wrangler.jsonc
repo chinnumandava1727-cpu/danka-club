@@ -10,13 +10,17 @@
       { "name": "ROOMS", "class_name": "Room" },
       // Least Count rooms (game 2): their own Durable Object class
       { "name": "LC_ROOMS", "class_name": "LcRoom" },
+      // Rummy (game 3) and Poker (game 4) rooms
+      { "name": "RM_ROOMS", "class_name": "RummyRoom" },
+      { "name": "PK_ROOMS", "class_name": "PokerRoom" },
       { "name": "STATS", "class_name": "Stats" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
     { "tag": "v2", "new_sqlite_classes": ["LcRoom"] },
-    { "tag": "v3", "new_sqlite_classes": ["Stats"] }
+    { "tag": "v3", "new_sqlite_classes": ["Stats"] },
+    { "tag": "v4", "new_sqlite_classes": ["RummyRoom", "PokerRoom"] }
   ],
   // The web game (app/dist) is served from the same address. API and invite links run the Worker first.
   "assets": {
