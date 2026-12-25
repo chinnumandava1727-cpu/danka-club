@@ -90,3 +90,9 @@
 
 /* bigger suits on smaller cards: keep the big suit clear of the corner */
 #app.casino #my-cards.n4 .cf .cbig{font-size:40px}
+
+/* the dealer's button: it breathes until pressed */
+#app.casino .deal-now{animation:deal-now 1s ease-in-out infinite alternate}
+@keyframes deal-now{to{transform:scale(1.025); filter:brightness(1.14)}}
+/* the "Well Cut / missed" card only informs: a tap goes through it to the deck */
+#app.casino .cutbar-panel.missed, #app.casino .cutbar-panel.won{pointer-events:none}

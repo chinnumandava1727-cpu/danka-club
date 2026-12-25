@@ -321,6 +321,21 @@ export function Room({ me, code, toast, onExit, onSettings }: { me: Me; code: st
     return () => clearInterval(id);
   }, [turnKey, dealing]);
 
+  /* ---------- the table is waiting for you to deal, stop the Well Cut slider or choose the winning card: a strong buzz
+     and the bell at once, then again and again until it is done (nobody else can play until you do) ---------- */
+  const duty = view?.options.deal ? 'deal' : view?.options.cut ? 'cut' : view?.options.chooseOneCard ? 'choose' : '';
+  const dutyKey = duty ? `${duty}:${view!.round}:${view!.game}` : '';
+  useEffect(() => {
+    if (!dutyKey) return;
+    let n = 0, id = 0;
+    const call = () => {
+      play(n === 0 ? 'chime' : 'alarm', Math.min(5, 1 + n)); buzz(n === 0 ? HAP.turn : HAP.call);
+      id = window.setTimeout(call, n++ < 6 ? 4000 : 8000);
+    };
+    call();
+    return () => clearTimeout(id);
+  }, [dutyKey]);
+
   /* ---------- turn timer ring (only when the admin has switched the timer on) ---------- */
   useEffect(() => {
     if (!view || view.phase !== 'betting' || view.deadline?.kind !== 'turn' || view.turn < 0) return;
@@ -713,7 +728,7 @@ function Table({ view, errN, code, client, quality, dealing, dealRound, landed, 
     view.phase === 'shuffling' ? 'Shuffling a fresh deck…'
     : view.phase === 'cutting' ? (o.cut ? `You cut for ${dealerName}. Tap STOP when the slider is on the gold line${dl !== null ? ` · ${dl}` : ''}.` : `${cutterName} is cutting for ${dealerName}. The gold line is a Well Cut.`)
     : view.phase === 'dealing' && view.oneCard && view.oneCard.low === null ? (o.chooseOneCard ? 'Final 1-card game: you choose. Should the Highest or the Lowest card win?' : `${view.players[view.oneCard.chooser]?.name} is choosing: Highest or Lowest card wins`)
-    : view.phase === 'dealing' ? (o.deal ? `Tap the deck to deal ${view.cardsEach} card${view.cardsEach === 1 ? '' : 's'} each${dl !== null ? ` · ${dl}` : ''}.` : `${dealerName} is dealing`)
+    : view.phase === 'dealing' ? (o.deal ? `Everyone is waiting: deal ${view.cardsEach} card${view.cardsEach === 1 ? '' : 's'} each${dl !== null ? ` · ${dl}` : ''}` : `Waiting for ${dealerName} to deal`)
     : view.phase === 'betting' ? (
       !me ? ''
       : me.status === 'eliminated' ? (view.options.borrow ? 'No coins left: you sit this game out. Borrow from a player to play the next one.' : 'You sit this game out.')
@@ -760,7 +775,7 @@ function Table({ view, errN, code, client, quality, dealing, dealRound, landed, 
           if (i === you) return null;
           const k = (i - you + n) % n, pos = posFor(k, n, H);
           if (!pos) return null;
-          const cls = ['seat', pos.s, view.turn === i && view.phase === 'betting' ? 'turn' : '', s.status === 'packed' ? 'packed' : '', s.status === 'eliminated' ? 'packed out' : '', s.seen && s.status === 'in' ? 'seen-st' : ''].join(' ');
+          const cls = ['seat', pos.s, (view.phase === 'betting' ? view.turn === i : view.phase === 'dealing' && !dealing && (view.oneCard && view.oneCard.low === null ? view.oneCard.chooser : view.dealer) === i) ? 'turn' : '', s.status === 'packed' ? 'packed' : '', s.status === 'eliminated' ? 'packed out' : '', s.seen && s.status === 'in' ? 'seen-st' : ''].join(' ');
           return (
             <div key={i} className={cls} data-seat={i} style={{ left: pos.x, top: pos.y }}>
               <div className="av-wrap">
@@ -816,6 +831,10 @@ function Table({ view, errN, code, client, quality, dealing, dealRound, landed, 
         {view.phase === 'game_over' && view.isAdmin && !view.callOff ? (
           <div className="abtns">
             <button className="ab cut-stop" style={{ fontSize: 20 }} onClick={() => { client.send({ t: 'start_game' }); buzz(HAP.click); }}>{o.placecutDue ? 'GO TO PLACECUT' : 'NEXT GAME'}</button>
+          </div>
+        ) : o.deal ? (
+          <div className="abtns">
+            <button className="ab cut-stop deal-now" onClick={() => { client.send({ t: 'deal' }); buzz(HAP.click); }}>DEAL CARDS</button>
           </div>
         ) : o.cut ? (
           <div className="abtns">

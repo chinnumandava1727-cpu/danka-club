@@ -15,6 +15,9 @@ async def vis(pg, sel):
     l = pg.locator(sel)
     try: return await l.count() > 0 and await l.first.is_visible() and await l.first.is_enabled()
     except Exception: return False
+async def tap(pg, sel):
+    # a real finger tap on whatever is on top there (a click would refuse the pulsing deck, and would miss a card lying over a button)
+    b = await pg.locator(sel).first.bounding_box(timeout=1500); await pg.touchscreen.tap(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2)
 async def player(pg, n, ctx, drop_at=None):
     t0 = time.time(); done = False
     while time.time() - t0 < PLAY:
@@ -22,9 +25,9 @@ async def player(pg, n, ctx, drop_at=None):
         if drop_at and not done and time.time() - t0 > drop_at:
             L(n, 'OFFLINE 8 s'); await ctx.set_offline(True); await asyncio.sleep(8); await ctx.set_offline(False); done = True; continue
         try:
-            for sel in ['#deck.pulse', '.choose-panel button:has-text("Highest")', '.ab.cut-stop:has-text("STOP")', 'button:has-text("NEXT GAME")', 'button:has-text("Next game")', 'button:has-text("GO TO PLACECUT")', 'button:has-text("Go to Placecut")', 'button.btn.gold:has-text("Start next")']:
+            for sel in ['#deck.pulse', '.choose-panel button:has-text("Highest")', '.ab.cut-stop:has-text("STOP")', '.sheet.on button:has-text("Next game")', '.sheet.on button:has-text("Go to Placecut")', 'button:has-text("NEXT GAME")', 'button:has-text("GO TO PLACECUT")', 'button:has-text("Go to Placecut")', 'button.btn.gold:has-text("Start next")']:
                 if await vis(pg, sel):
-                    t = time.time(); await pg.click(sel, timeout=1500)
+                    t = time.time(); await tap(pg, sel)
                     if sel == '#deck.pulse': S['deal'].append(1)
                     await asyncio.sleep(0.4); break
             else:
